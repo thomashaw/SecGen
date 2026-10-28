@@ -366,7 +366,7 @@ The sanctioned loop before you ever build a VM (SecGen's "check cheaply" rule):
    with `BUNDLE_PATH` pointing at the main checkout's bundle, e.g.:
 
    ```
-   BUNDLE_PATH=/home/deploy/Code/SecGen/vendor/bundle ruby secgen.rb -s scenarios/tests/<file>.xml build-project
+   BUNDLE_PATH=<main checkout>/vendor/bundle ruby secgen.rb -s scenarios/tests/<file>.xml build-project
    ```
 
    (The main-checkout path is environment-specific; it is recorded in the
