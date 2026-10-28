@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run one shell command inside a Proxmox VM via the QEMU guest agent (as root), print its output.
+#
+# Usage: scripts/guest-exec <vmid> '<shell command>' [timeout_seconds=60]
+#   e.g. scripts/guest-exec 6817491 'systemctl status apache2 --no-pager; ss -tlnp'
+#        scripts/guest-exec pmox01/6817491 "su - alice -c 'id'" 90
+# The VM id is in <project>/.vagrant/machines/<system>/proxmox/id (node/vmid; either form works).
+# Exits with the guest command's exit code; stderr ends with "[exit N]".
+#
+# Same mechanism and credential handling as scripts/agent-check: the Proxmox creds come from the
+# SecGen options file (lib/common.sh) and are never printed. A command that keeps running (a
+# detached long job) makes the call time out - start long jobs with setsid nohup ... &, then poll
+# them with further guest-exec calls.
+set -euo pipefail
+source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
+
+[[ $# -ge 2 ]] || { echo "Usage: scripts/guest-exec <vmid> '<shell command>' [timeout_seconds]" >&2; exit 1; }
+require_conf
+export SECGEN_DIR SECGEN_CONF
+exec bundle exec ruby "$SECGEN_DIR/scripts/lib/guest_exec.rb" "$@"

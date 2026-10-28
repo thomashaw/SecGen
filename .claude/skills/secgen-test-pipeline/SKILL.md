@@ -400,9 +400,13 @@ error can legitimately take a long time.
    `SECGEN_PROXMOX_PASS` from the config without printing it. The JSON result
    and any FAIL evidence land in `<project>/test_results/<system>/`.
 5. **If it fails**, start from the collected evidence
-   (`test_results/<system>/evidence/<mod>/`), then diagnose further via the guest agent (`scripts/agent-check <vmid>`, or a small
-   script calling `exec_qemu_guest` for `systemctl status`, `journalctl`,
-   config-syntax checks). A failing test on a genuinely broken module is the
+   (`test_results/<system>/evidence/<mod>/`), then diagnose further via the guest agent: `scripts/agent-check <vmid>` checks the
+   agent answers, and `scripts/guest-exec <vmid> '<command>'` runs a command in
+   the VM as root (`systemctl status`, `journalctl`, config-syntax checks; the
+   vmid is in `<project>/.vagrant/machines/<system>/proxmox/id`). To check
+   something from the attacker's side, run it on the scenario's Kali VM, since
+   the dev host can't reach the VLAN. Once a check is worth repeating, put it
+   in the `secgen_test` (`run_on_system`) instead. A failing test on a genuinely broken module is the
    pipeline working — fix the **module template/manifest**, not the generated
    project, then rebuild.
 6. **Clean up**: `scripts/secgen-dev-destroy "${SECGEN_OUTPUT_DIR:-.}"/projects/<id>`

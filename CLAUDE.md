@@ -78,7 +78,7 @@ holds for any parameterised deployment) is in the **`write-module-secgen-tests`*
 skill; the build→provision→test→fix loop and cleanup are in the
 **`secgen-test-pipeline`** skill. Helpers live in `scripts/` (see
 `scripts/README.md`): `scripts/secgen-dev-run` (build), `scripts/secgen-test-run` (run one
-`secgen_test`), `scripts/pve-check`, `scripts/agent-check`; delete a kept project's VMs with
+`secgen_test`), `scripts/pve-check`, `scripts/agent-check`, `scripts/guest-exec` (run one command in a VM); delete a kept project's VMs with
 `scripts/secgen-dev-destroy "${SECGEN_OUTPUT_DIR:-.}"/projects/<id>` (`secgen.rb destroy-project`, given the options file by path). Run them by that path from
 the checkout/worktree you're working in — they build that checkout and find the gems
 themselves. A failing test on a genuinely broken

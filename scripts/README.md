@@ -14,6 +14,7 @@ bundler at the main checkout's gems.
 | `scripts/secgen-test-run <projects/.../secgen_test/<mod>.rb>` | Runs one module's post-provision test against its built VM over the QEMU Guest Agent. Exits 0 PASS / 1 FAIL / 2 SKIP; writes `<project>/test_results/<system>/<mod>.json` (plus evidence on FAIL). |
 | `scripts/pve-check [--all \| --list \| --nodes]` | Read-only: PVE version and the QEMU Guest Agent option on every template (or all VMs). `--list` prints just `VMID NODE NAME STATUS` for every VM from one API call. `--nodes` prints `NODE STATUS MEM_PCT CPU_PCT` for every cluster node (memory and CPU in use, as whole percentages), for picking a node to build on. |
 | `scripts/agent-check <vmid> [node]` | Read-only guest-agent smoke test (`id`, `hostname`, IPs) via `lib/helpers/proxmox_connection.rb`. |
+| `scripts/guest-exec <vmid> '<command>' [timeout]` | Runs one shell command in a VM as root over the guest agent and prints its output; exits with the command's exit code. `<vmid>` may be `node/vmid` as written in `.vagrant/machines/<system>/proxmox/id`. For diagnosing a kept VM (`systemctl status`, `journalctl`, config checks); repeatable checks belong in the module's `secgen_test`. |
 
 ## Setup
 
