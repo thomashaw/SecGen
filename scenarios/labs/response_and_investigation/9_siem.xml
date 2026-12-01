@@ -88,7 +88,7 @@
       <network_ip system="hackerbot_server"/>
     </input>
 
-    <!--generate two accounts, YOU and someone else-->
+    <!-- three accounts: 0 you (Kibana login, superuser), 1 an administrator, 2 the victim (weak password, brute forced by Hackerbot) -->
     <input into_datastore="accounts">
       <generator type="account">
         <input into="username">
@@ -141,7 +141,18 @@
           </generator>
         </input>
         <input into="password">
-          <value>test</value>
+          <encoder module_path=".*/random_string_selector">
+            <input into="strings_to_encode">
+              <value>sunshine1</value>
+              <value>liverpool</value>
+              <value>summer2024</value>
+              <value>qwerty123</value>
+              <value>hello123</value>
+              <value>chelsea1</value>
+              <value>password1</value>
+              <value>matrix</value>
+            </input>
+          </encoder>
         </input>
         <input into="super_user">
           <value>false</value>
@@ -161,6 +172,23 @@
     </input>
     <input into_datastore="hackerbot_key">
       <generator type="ssh_key_pair"/>
+    </input>
+    <!-- the SOAR playbook's key: SIEM server to the soar account on the desktop -->
+    <input into_datastore="soar_key">
+      <generator type="ssh_key_pair"/>
+    </input>
+    <!-- the victim's sudo rule, which the kill chain abuses to get root -->
+    <input into_datastore="sudo_program">
+      <encoder module_path=".*/random_string_selector">
+        <input into="strings_to_encode">
+          <value>/usr/bin/find</value>
+          <value>/usr/bin/awk</value>
+          <value>/usr/bin/perl</value>
+          <value>/usr/bin/env</value>
+          <value>/usr/bin/tar</value>
+          <value>/usr/bin/python3</value>
+        </input>
+      </encoder>
     </input>
 
     <input into_datastore="elasticsearch_port">
@@ -290,6 +318,27 @@
       </input>
     </utility>
 
+    <utility module_path=".*/soar_playbook">
+      <input into="role">
+        <value>console</value>
+      </input>
+      <input into="accounts">
+        <datastore access="0">accounts</datastore>
+      </input>
+      <input into="soar_key">
+        <datastore>soar_key</datastore>
+      </input>
+      <input into="desktop_ip">
+        <datastore access="1">IP_addresses</datastore>
+      </input>
+      <input into="siem_ip">
+        <datastore access="0">IP_addresses</datastore>
+      </input>
+      <input into="kibana_port">
+        <datastore access="0">kibana_port</datastore>
+      </input>
+    </utility>
+
     <utility module_path=".*/hackerbot_client">
       <input into="ssh_key_pair">
         <datastore>hackerbot_key</datastore>
@@ -371,6 +420,37 @@
       </input>
     </utility>
 
+    <!-- the victim may run one program as root: the kill chain's way to root -->
+    <utility module_path=".*/sudo_rule">
+      <input into="username">
+        <datastore access="2" access_json="['username']">accounts</datastore>
+      </input>
+      <input into="commands">
+        <datastore>sudo_program</datastore>
+      </input>
+    </utility>
+
+    <utility module_path=".*/soar_playbook">
+      <input into="role">
+        <value>responder</value>
+      </input>
+      <input into="accounts">
+        <datastore access="0">accounts</datastore>
+      </input>
+      <input into="soar_key">
+        <datastore>soar_key</datastore>
+      </input>
+      <input into="desktop_ip">
+        <datastore access="1">IP_addresses</datastore>
+      </input>
+      <input into="siem_ip">
+        <datastore access="0">IP_addresses</datastore>
+      </input>
+      <input into="kibana_port">
+        <datastore access="0">kibana_port</datastore>
+      </input>
+    </utility>
+
     <utility module_path=".*/hackerbot_client">
       <input into="ssh_key_pair">
         <datastore>hackerbot_key</datastore>
@@ -405,8 +485,6 @@
     <utility module_path=".*/handy_cli_tools"/>
     <utility module_path=".*/nmap"/>
 
-    <service type="httpd"/>
-
     <utility module_path=".*/hackerbot">
       <input into="ssh_key_pair">
         <datastore>hackerbot_key</datastore>
@@ -415,6 +493,15 @@
         <generator module_path=".*/hb_siem">
           <input into="accounts">
             <datastore>accounts</datastore>
+          </input>
+          <input into="desktop_ip">
+            <datastore access="1">IP_addresses</datastore>
+          </input>
+          <input into="siem_ip">
+            <datastore access="0">IP_addresses</datastore>
+          </input>
+          <input into="sudo_program">
+            <datastore>sudo_program</datastore>
           </input>
         </generator>
       </input>
