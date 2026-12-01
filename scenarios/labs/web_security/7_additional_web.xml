@@ -140,7 +140,7 @@ Web and Network Security additional CTF challenges.
             </input>
         </build>
 
-        <utility module_path=".*/hosts_legacy">
+        <utility module_path=".*/hosts">
             <input into="hosts">
                 <value>webserver</value>
                 <value>kali</value>

@@ -114,7 +114,7 @@ Throughout this lab, you will learn by doing, actively engaging in activities. A
             </input>
         </build>
 
-        <utility module_path=".*/hosts_legacy">
+        <utility module_path=".*/hosts">
             <input into="hosts">
                 <value>webserver</value>
                 <value>kali</value>
