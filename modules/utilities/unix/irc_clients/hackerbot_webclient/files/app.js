@@ -95,12 +95,15 @@
   // reply to 'flagmap' (asked for on connect; those lines are never shown or
   // saved). It holds short hashes of the flags, not the flags:
   //   FLAGMAP <attack count> <first attack in line> <hashes>;<hashes>;...
+  // An attack's entry is 'x' if its flag is never given in chat (it is in
+  // network traffic or on a VM), and empty if it has no flag.
   var FLAGMAP_HASH_LEN = 12;
   var flagMap = null;     // [{ attack: n, hashes: [...] }] for attacks with chat flags
+  var externalAttacks = [];  // attack numbers whose flag is found outside the chat
   var flagMapParts = [];
 
   function handleFlagMapLine(text) {
-    var m = text.match(/^FLAGMAP (\d+) (\d+) ?([0-9a-f,;]*)$/);
+    var m = text.match(/^FLAGMAP (\d+) (\d+) ?([0-9a-fx,;]*)$/);
     if (!m) {
       return;
     }
@@ -114,8 +117,11 @@
       }
     }
     flagMap = [];
+    externalAttacks = [];
     flagMapParts.slice(0, total).forEach(function (hashes, i) {
-      if (hashes.length) {
+      if (hashes.length === 1 && hashes[0] === 'x') {
+        externalAttacks.push(i + 1);
+      } else if (hashes.length) {
         flagMap.push({ attack: i + 1, hashes: hashes });
       }
     });
@@ -483,7 +489,7 @@
         });
       });
     });
-    if (flagMap && flagMap.length) {
+    if (flagMap && (flagMap.length || externalAttacks.length)) {
       listFlagsByAttack(found);
       return;
     }
@@ -517,8 +523,11 @@
   // One line per flag the bot gives out in chat: the flag if this browser has
   // it, otherwise 'not found yet'. An attack that can award several flags
   // (e.g. more for a better answer) gets one line per flag: 7a, 7b, 7c.
-  // Flags that match no attack (planted elsewhere, or from an earlier build
-  // of the lab) are listed after.
+  // An attack whose flag is found outside the chat (network traffic, a file on
+  // a VM) gets an 'external flag' line, since this browser cannot know whether
+  // the student has it; it is left out of the counts. Flags that match no
+  // attack (planted elsewhere, or from an earlier build of the lab) are listed
+  // after.
   function listFlagsByAttack(found) {
     var byHash = {};
     found.forEach(function (f) {
@@ -529,13 +538,15 @@
     var flagsTotal = 0;
     var attacksDone = 0;
     var partial = [];
-    var rows = [];
+    var rows = externalAttacks.map(function (n) {
+      return { attack: n, label: 'attack ' + n, external: true };
+    });
     flagMap.forEach(function (a) {
       var got = 0;
       a.hashes.forEach(function (h, i) {
         var f = byHash[h];
         var label = 'attack ' + a.attack + (a.hashes.length > 1 ? String.fromCharCode(97 + i) : '');
-        rows.push({ label: label, flag: f ? f.flag : null });
+        rows.push({ attack: a.attack, label: label, flag: f ? f.flag : null });
         if (f) {
           matched[f.flag] = true;
           got++;
@@ -549,11 +560,18 @@
         partial.push(a);
       }
     });
-    status(TARGET + ' flags: ' + flagsGot + ' of ' + flagsTotal + ' found, ' + attacksDone + ' of ' +
-      flagMap.length + ' attacks complete (click a flag to copy):');
+    if (flagMap.length) {
+      status(TARGET + ' flags: ' + flagsGot + ' of ' + flagsTotal + ' found, ' + attacksDone + ' of ' +
+        flagMap.length + ' attacks complete (click a flag to copy):');
+    } else {
+      status(TARGET + ' gives no flags in chat in this lab; each attack\'s flag is found elsewhere:');
+    }
+    rows.sort(function (x, y) { return x.attack - y.attack; });
     rows.forEach(function (r) {
       var label = '  ' + r.label + ':  ';
-      if (r.flag) {
+      if (r.external) {
+        flagLine(label, null, { cls: 'ext', text: 'external flag (not given in chat)' });
+      } else if (r.flag) {
         flagLine(label, r.flag);
       } else {
         flagLine(label, null, { cls: 'todo', text: 'not found yet' });

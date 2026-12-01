@@ -27,25 +27,38 @@ def chat_flags(node, key = nil, found = [])
   found.uniq
 end
 
-# One line per attack that awards a chat flag, for the web client to match
-# against the flags it has received:
-#   FLAGMAP <attack>/<total> <hash>,<hash> <prompt, shortened>
-# Each hash is the first 16 hex chars of SHA-256 of the whole flag{...}
-# string. That lets a client confirm a flag it already has, but does not
-# reveal flags the student has not earned (they are long random strings).
+# Whether an attack mentions a flag anywhere (pre_shell, post_command, quiz
+# answers ...), whether or not the bot says it in chat.
+def any_flag?(node)
+  case node
+  when Hash then node.values.any? { |v| any_flag?(v) }
+  when Array then node.any? { |v| any_flag?(v) }
+  when String then FLAG_RE.match?(node)
+  else false
+  end
+end
+
 # The web client's flag-to-attack map: for each attack, short SHA-256 hashes
 # of the flags it gives out in chat (never the flags themselves).
 #   FLAGMAP <attack count> <first attack in this line> <attack>;<attack>;...
-# where each <attack> is a comma-separated list of hashes (empty if the attack
-# gives no flag in chat). Packed into as few lines as fit: Cinch sends at most
-# 10 lines at once and then one every 2 seconds, and anything else the bot
-# says waits behind them.
+# where each <attack> is a comma-separated list of hashes, 'x' if the attack's
+# flag is never given in chat (e.g. it is in network traffic or on a VM), or
+# empty if the attack has no flag at all. Packed into as few lines as fit:
+# Cinch sends at most 10 lines at once and then one every 2 seconds, and
+# anything else the bot says waits behind them.
 FLAGMAP_HASH_LEN = 12
 FLAGMAP_LINE_LEN = 380
 
 def flagmap_lines(attacks)
   entries = attacks.map do |attack|
-    chat_flags(attack).map { |f| Digest::SHA256.hexdigest(f)[0, FLAGMAP_HASH_LEN] }.join(',')
+    hashes = chat_flags(attack).map { |f| Digest::SHA256.hexdigest(f)[0, FLAGMAP_HASH_LEN] }
+    if hashes.any?
+      hashes.join(',')
+    elsif any_flag?(attack)
+      'x'
+    else
+      ''
+    end
   end
   chunks = []
   start = 0
