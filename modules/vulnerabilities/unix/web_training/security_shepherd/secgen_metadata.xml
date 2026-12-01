@@ -38,9 +38,12 @@
   <software_name>security_shepherd</software_name>
   <software_license>GPLv3</software_license>
 
+  <!-- Runs Tomcat 9 (upstream tarball) on Debian's OpenJDK 17, which Debian 10 and Kali rolling do not package. -->
   <conflict>
-    <!-- openjdk-11-jdk and tomcat9 are not in Debian 12 repositories -->
-    <name>.*Bookworm.*</name>
+    <name>.*Buster.*</name>
+  </conflict>
+  <conflict>
+    <name>.*Kali.*</name>
   </conflict>
 
   <requires>
