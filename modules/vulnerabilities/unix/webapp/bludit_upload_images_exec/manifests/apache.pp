@@ -6,7 +6,7 @@ class bludit_upload_images_exec::apache {
   Exec { path => ['/bin', '/usr/bin', '/usr/local/bin', '/sbin', '/usr/sbin'] }
 
   # Self-contained Apache (no puppetlabs-apache / apache_*_compatible). .php is
-  # handed to php7_patched's php-fpm (127.0.0.1:9000). AllowOverride All lets
+  # handed to the php7 utility's php7.4-fpm (127.0.0.1:9000). AllowOverride All lets
   # Bludit's .htaccess handle URL rewriting.
   ensure_packages(['apache2'])
 

@@ -1,12 +1,13 @@
 require_relative '../../../../../lib/post_provision_test'
 
-# Drupal 8.5.0 (Drupalgeddon2, CVE-2018-7600) on patched PHP 7.4 (php7_patched).
+# Drupal 8.5.0 (Drupalgeddon2, CVE-2018-7600) on PHP 7.4 from Sury (php7 utility).
 # tier 2 proves the stack serves (a Drupal 200 means Apache -> php-fpm -> PHP ->
 # MySQL all work) and that the php2shell fix is present, so only the app's own
 # CVE is exploitable. tier 3 (the msf exploit) is deferred to a scenario with an
 # attacker VM.
 class Drupal850Test < PostProvisionTest
-  FIX_COMMIT = '712e60f9edfd03f0960fc4fc3c2c375f42b90aa2'.freeze
+  # Sury's first php7.4 build with the php2shell backport (CVE-2026-109618/109619).
+  PHP2SHELL_FIXED_IN = '1:7.4.33-31'.freeze
 
   def initialize
     self.module_name = 'drupal_850'
@@ -19,7 +20,7 @@ class Drupal850Test < PostProvisionTest
     tier(1) do
       test_local_command('drupal docroot exists', 'test -d /var/www/drupal-8.5.0 && echo ok', 'ok')
       test_local_command('apache2 installed', 'dpkg -l apache2 | grep -E "^ii"', 'apache2')
-      test_local_command('patched php present', 'test -x /opt/php-7.4-patched/bin/php && echo ok', 'ok')
+      test_local_command('php7.4-fpm installed', 'dpkg -l php7.4-fpm | grep -E "^ii"', 'php7.4-fpm')
     end
     tier(2) do
       test_service_up
@@ -29,9 +30,10 @@ class Drupal850Test < PostProvisionTest
       # a few times in case the first request is still warming caches.
       test_local_command('drupal serves (Apache+php-fpm+DB)',
                          "for i in $(seq 1 15); do curl -s http://127.0.0.1:#{self.port}/ | grep -q Drupal && { echo SERVED_DRUPAL; break; }; sleep 2; done", 'SERVED_DRUPAL')
-      # php2shell closed: patched build is in place (provenance, not exploit).
-      test_local_command('php2shell fix present (CVE-2026-109618/109619)',
-                         'cat /opt/php-7.4-patched/PHP2SHELL_FIX_COMMIT', FIX_COMMIT)
+      # php2shell closed: the installed Sury build carries the fix (provenance, not exploit).
+      test_local_command('php2shell fix present (Sury php7.4 >= 7.4.33-31)',
+                         "v=$(dpkg-query -W -f='${Version}' php7.4-common); " \
+                         "dpkg --compare-versions \"$v\" ge '#{PHP2SHELL_FIXED_IN}~' && echo \"FIXED $v\"", 'FIXED')
     end
     # tier 3 (exploit): Drupalgeddon2 (CVE-2018-7600), unauthenticated RCE via a
     # crafted HTTP request to the Drupal form API. The exploit runs as www-data,
