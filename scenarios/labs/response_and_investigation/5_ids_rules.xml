@@ -244,7 +244,7 @@
        cross-VM checks (Snort installed, TEE target IP match) rely on this name. -->
   <system>
     <system_name>ids_monitor</system_name>
-    <base distro="Debian 10" type="desktop" name="KDE"/>
+    <base distro="Debian 12" type="desktop" name="KDE"/>
 
     <utility module_path=".*/parameterised_accounts">
       <input into="accounts">

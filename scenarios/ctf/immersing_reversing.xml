@@ -22,7 +22,7 @@
 
   <system>
       <system_name>metactf</system_name>
-      <base platform="linux" type="desktop" distro="Buster"/>
+      <base platform="linux" type="desktop" distro="Bookworm"/>
 
       <utility module_path=".*/reversing_tools"/>
 

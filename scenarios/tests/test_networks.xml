@@ -62,7 +62,7 @@
 
   <system>
     <system_name>testing_deb</system_name>
-    <base platform="linux" distro="Debian 10" type="desktop"/>
+    <base platform="linux" distro="Debian 12" type="desktop"/>
 
     <input into_datastore="IP_addresses">
       <value>172.17.0.2</value>
