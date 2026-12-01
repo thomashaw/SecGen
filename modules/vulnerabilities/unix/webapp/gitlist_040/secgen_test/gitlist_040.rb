@@ -1,6 +1,6 @@
 require_relative '../../../../../lib/post_provision_test'
 
-# Gitlist 0.4.0 RCE (primary CVE-2014-4511) on patched PHP 7.4 (php7_patched).
+# Gitlist 0.4.0 RCE (primary CVE-2014-4511) on PHP 7.4 from Sury (php7 utility).
 # tier 2 proves GitList serves via Apache -> php-fpm and that the php2shell fix
 # is present, so only GitList's own application-level RCE is exploitable, not a
 # generic PHP shell.
@@ -18,8 +18,11 @@ require_relative '../../../../../lib/post_provision_test'
 # No credentials are required.
 # Tier 3 SKIPs cleanly when there is no attacker sibling (single-VM run).
 class Gitlist040Test < PostProvisionTest
-  REPO = '/home/git/repositories/secret_files'
-  FIX_COMMIT = '712e60f9edfd03f0960fc4fc3c2c375f42b90aa2'.freeze
+  # Default repository directory; a scenario can rename it with the repo_name
+  # input (m08 uses 'mission-tooling'), so the checks use repo_dir instead.
+  DEFAULT_REPO_NAME = 'secret_files'.freeze
+  # Sury's first php7.4 build with the php2shell backport (CVE-2026-109618/109619).
+  PHP2SHELL_FIXED_IN = '1:7.4.33-31'.freeze
 
   def initialize
     self.module_name = 'gitlist_040'
@@ -32,7 +35,7 @@ class Gitlist040Test < PostProvisionTest
     tier(1) do
       test_local_command('gitlist docroot exists', 'test -d /var/www/gitlist && echo ok', 'ok')
       test_local_command('git installed', 'which git', '/usr/bin/git')
-      test_local_command('patched php present', 'test -x /opt/php-7.4-patched/bin/php && echo ok', 'ok')
+      test_local_command('php7.4-fpm installed', 'dpkg -l php7.4-fpm | grep -E "^ii"', 'php7.4-fpm')
     end
     tier(2) do
       test_service_up
@@ -40,8 +43,9 @@ class Gitlist040Test < PostProvisionTest
       # guest-agent exec path). Retry while GitList/php-fpm warm up.
       test_local_command('gitlist serves (Apache+php-fpm)',
                          "for i in $(seq 1 15); do curl -s http://127.0.0.1:#{self.port}/gitlist/ | grep -q GitList && { echo SERVED_GITLIST; break; }; sleep 2; done", 'SERVED_GITLIST')
-      test_local_command('php2shell fix present (CVE-2026-109618/109619)',
-                         'cat /opt/php-7.4-patched/PHP2SHELL_FIX_COMMIT', FIX_COMMIT)
+      test_local_command('php2shell fix present (Sury php7.4 >= 7.4.33-31)',
+                         "v=$(dpkg-query -W -f='${Version}' php7.4-common); " \
+                         "dpkg --compare-versions \"$v\" ge '#{PHP2SHELL_FIXED_IN}~' && echo \"FIXED $v\"", 'FIXED')
     end
     # Tier 3 (primary): blame/file-browser command injection from the attacker
     # VM (CVE-2014-4511, exploit/linux/http/gitlist_exec). cmd/unix/generic is a
@@ -92,7 +96,7 @@ class Gitlist040Test < PostProvisionTest
       fname = 'secret' if fname.nil? || fname.strip.empty?
       # -C sets the repo dir; safe.directory lets git operate on the www-data repo
       # when the command is run as www-data (avoids "dubious ownership").
-      g = "git -C #{REPO} -c safe.directory=#{REPO}"
+      g = "git -C #{repo_dir} -c safe.directory=#{repo_dir}"
 
       tier(2) do
         # Gone from the working tree / HEAD -> not shown by GitList's file browser.
@@ -113,6 +117,14 @@ class Gitlist040Test < PostProvisionTest
           token, user: 'www-data')
       end
     end
+  end
+
+  # Mirrors configure.pp: /home/git/repositories/<repo_name>, defaulting to
+  # secret_files when the input is absent or blank.
+  def repo_dir
+    name = self.json_inputs['repo_name']&.first
+    name = DEFAULT_REPO_NAME if name.nil? || name.strip.empty?
+    "/home/git/repositories/#{name}"
   end
 end
 
