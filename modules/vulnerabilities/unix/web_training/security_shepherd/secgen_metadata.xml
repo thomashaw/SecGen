@@ -46,8 +46,11 @@
     <name>.*Kali.*</name>
   </conflict>
 
+  <!-- The MySQL service module itself: software_name "mysql" also matches
+       vulnerability modules such as mysql_enum_misconfig, which would add an
+       unplanned misconfiguration to the VM. -->
   <requires>
-    <software_name>mysql</software_name>
+    <module_path>modules/services/unix/database/mysql</module_path>
   </requires>
 
 </vulnerability>
