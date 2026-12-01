@@ -6,7 +6,7 @@
 
   <name>Elephant in the Room</name>
   <author>Thomas Shaw</author>
-  <description>DESCRIPTION PLACEHOLDER</description>
+  <description>Two database servers sit on this network, each misconfigured in its own way. On the first, the application's login (appuser, database appdb) has a weak password and can read files straight off the server's disk. Use it to read the database service account's saved connection details, which hold the first flag and a far more powerful login, then turn that login into a shell and find the second flag among the service account's files. The second server's administrative database account has a guessable password. Get in, take the flag the service account keeps in its home directory, and dump the password hashes the database stores. One belongs to a user who uses the same password to log in to the machine. Crack it, log in for the user's flag, and the user's admin rights will take you to the last flag in /root.</description>
 
   <type>ctf</type>
   <type>attack-ctf</type>
@@ -220,7 +220,7 @@
   <!-- ===================== Box 2: hash dump, crack, sudo =====================
        The postgres superuser has a guessable md5 password and is open to the
        network. Superuser access (or COPY RCE) reads flag 1 in /home/postgres. The
-       dump of pg_authid includes an md5 hash for a local-only role whose name and
+       dump of pg_authid includes an md5 hash for a role whose name and
        password match a Linux account; cracking it gives an SSH login (flag 2),
        and that account is a full sudoer (root flag). The postgres OS user cannot
        read the user's home or use sudo without the cracked password. -->
@@ -248,8 +248,10 @@
       </generator>
     </input>
 
-    <!-- The user's database role: md5, loopback only, same name and password as
-         their Linux account (the reused password the dump exposes). -->
+    <!-- The user's database role: md5, same name and password as their Linux
+         account (the reused password the dump exposes). listen_addresses is '*'
+         because postgres_hashdump opens the server to the network anyway; the
+         username is random, so the role's own remote rule is no shortcut. -->
     <service module_path=".*/postgresql">
       <input into="username">
         <datastore>b2_username</datastore>
@@ -264,7 +266,7 @@
         <value>md5</value>
       </input>
       <input into="listen_addresses">
-        <value>localhost</value>
+        <value>*</value>
       </input>
     </service>
 
