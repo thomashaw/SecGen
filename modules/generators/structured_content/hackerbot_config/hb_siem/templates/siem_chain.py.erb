@@ -469,7 +469,15 @@ def stage9():
         if not t0:
             out('siem-unreachable', f'I could not reach the SIEM server ({SIEM}) over SSH.')
             return
-        data = {'ip': random.choice(MALICIOUS_IPS), 'scanner': SCANNER_IP, 't0': t0, 'epoch': time.time()}
+        # Prefer an address a previous run has not already blocked, or its brute force never connects.
+        candidates = random.sample(MALICIOUS_IPS, len(MALICIOUS_IPS))
+        ip = candidates[0]
+        for c in candidates[:4]:
+            with Alias(c):
+                if tcp_open(c):
+                    ip = c
+                    break
+        data = {'ip': ip, 'scanner': SCANNER_IP, 't0': t0, 'epoch': time.time()}
         save('stage9', data)
         with Alias(data['ip']), Alias(data['scanner']):
             with concurrent.futures.ThreadPoolExecutor(2) as pool:

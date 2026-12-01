@@ -31,6 +31,39 @@ filter {
     }
   }
 
+  # Lines Filebeat ships from a log file: take the event time from the line
+  # itself (not the time Logstash received it), and give each line an ID made
+  # from its content. A log edited in place (truncated and rewritten, as when
+  # an attacker removes their lines) is read again from the start; its lines
+  # then overwrite their earlier copies instead of coming back as new events
+  # stamped with the current time. Other events get a random ID.
+  if [@metadata][beat] == "filebeat" and [message] {
+    grok {
+      match => { "message" => [
+        "^%{TIMESTAMP_ISO8601:[@metadata][log_time]} ",
+        "^%{SYSLOGTIMESTAMP:[@metadata][log_time]} "
+      ] }
+      tag_on_failure => []
+    }
+    if [@metadata][log_time] {
+      date {
+        match => ["[@metadata][log_time]", "ISO8601", "MMM  d HH:mm:ss", "MMM dd HH:mm:ss"]
+        tag_on_failure => ["_log_time_unparsed"]
+      }
+    }
+    fingerprint {
+      source => ["[host][name]", "[log][file][path]", "message"]
+      concatenate_sources => true
+      method => "SHA1"
+      target => "[@metadata][doc_id]"
+    }
+  } else {
+    fingerprint {
+      method => "UUID"
+      target => "[@metadata][doc_id]"
+    }
+  }
+
   # Auditbeat's auditd events keep the remote address in auditd.data.addr:
   # copy it into the ECS field source.ip so both sources can be queried alike.
   if [auditd][data][addr] and ![source][ip] {
@@ -56,5 +89,6 @@ output {
     template_name => "secgen-beats"
     template_overwrite => true
     index => "%{[@metadata][beat]}-%{+YYYY.MM.dd}"
+    document_id => "%{[@metadata][doc_id]}"
   }
 }

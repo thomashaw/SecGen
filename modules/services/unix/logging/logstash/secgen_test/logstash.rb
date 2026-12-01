@@ -33,6 +33,8 @@ class LogstashTest < PostProvisionTest
                          "grep -qE '^[[:space:]]*(stdout|file)[[:space:]]*\\{' /etc/logstash/conf.d/my_ls_config.conf || echo none", 'none')
       test_local_command('sshd lines parsed', 'cat /etc/logstash/conf.d/my_ls_config.conf', 'sshd_parsed')
       test_local_command('index template installed', 'cat /etc/logstash/secgen-beats-template.json', '"type": "ip"')
+      # filebeat lines get a content ID, so a log rewritten in place is not indexed twice
+      test_local_command('log lines deduplicated', 'cat /etc/logstash/conf.d/my_ls_config.conf', 'document_id => "%{[@metadata][doc_id]}"')
       test_local_command('pipeline loads the index template', 'cat /etc/logstash/conf.d/my_ls_config.conf', 'template_name => "secgen-beats"')
       if secure?
         test_local_command('pipeline writes over HTTPS', 'cat /etc/logstash/conf.d/my_ls_config.conf', "https://#{es_ip}:#{es_port}") if es_ip && es_port
