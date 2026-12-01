@@ -315,6 +315,10 @@
       <input into="logstash_port">
         <datastore access="0">logstash_port</datastore>
       </input>
+      <!-- file integrity monitoring of /etc on the desktop (recursive) -->
+      <input into="file_integrity_paths">
+        <value>/etc</value>
+      </input>
     </utility>
     <utility module_path=".*/filebeat.*">
       <input into="logstash_ip">
