@@ -206,6 +206,10 @@
       <input into="autostart">
         <value>true</value>
       </input>
+      <!-- Kibana takes a few minutes to start: open Firefox once it answers -->
+      <input into="autostart_wait_for_start_page">
+        <value>true</value>
+      </input>
       <input into="start_page">
         <encoder module_path=".*/concatenate">
           <input into="strings_to_encode">
@@ -226,6 +230,13 @@
       <input into="elasticsearch_port">
         <datastore access="0">elasticsearch_port</datastore>
       </input>
+      <input into="enable_security">
+        <value>true</value>
+      </input>
+      <!-- Kibana login: the student's lab account (superuser) -->
+      <input into="accounts">
+        <datastore access="0">accounts</datastore>
+      </input>
     </service>
 
     <service module_path=".*/logstash">
@@ -237,6 +248,9 @@
       </input>
       <input into="elasticsearch_port">
         <datastore access="0">elasticsearch_port</datastore>
+      </input>
+      <input into="enable_security">
+        <value>true</value>
       </input>
     </service>
 
@@ -252,6 +266,9 @@
       </input>
       <input into="elasticsearch_port">
         <datastore access="0">elasticsearch_port</datastore>
+      </input>
+      <input into="enable_security">
+        <value>true</value>
       </input>
     </service>
 
