@@ -62,6 +62,8 @@
     </utility>
 
     <utility module_path=".*/kali_top10"/>
+    <!-- the Kali MSF base has no smbclient; the remote vulnerabilities below can be a samba share -->
+    <utility module_path=".*/smb/smbclient"/>
     <utility module_path=".*/kali_web"/>
 
     <network type="private_network"/>
