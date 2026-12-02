@@ -16,6 +16,8 @@ class SambaSymlinkTraversalTest < PostProvisionTest
     tier(1) do
       test_local_command('samba installed', 'dpkg -l samba | grep -E "^ii"', 'samba')
       test_local_command('wide links enabled', 'grep "allow insecure wide links" /etc/samba/smb.conf', 'yes')
+      # the msf auxiliary plants the symlink over SMB1, off by default since Samba 4.11
+      test_local_command('SMB1 accepted', "testparm -s --parameter-name='server min protocol' 2>/dev/null", 'NT1')
       test_local_command("share [#{share_name}] in smb.conf", "grep -i '\\[#{share_name}\\]' /etc/samba/smb.conf", share_name)
       if storage_directory
         test_local_command('storage directory exists', "test -d #{Shellwords.escape(storage_directory)} && echo present", 'present')

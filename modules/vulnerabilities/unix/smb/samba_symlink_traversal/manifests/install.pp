@@ -32,9 +32,11 @@ class samba_symlink_traversal::install {
     command => "/bin/bash -c 'cat /etc/samba/smb_symlink.conf >> /etc/samba/smb.conf'"
   }
 
-  # Insert the 'allow insecure wide links = yes' line into the [global] section of smb.conf
+  # Insert the 'allow insecure wide links = yes' line into the [global] section of smb.conf.
+  # The symlink is planted over SMB1 (CIFS UNIX extensions), which Samba >= 4.11
+  # turns off by default, so also accept SMB1 (NT1) clients.
   exec { 'sed-insert-global-allow-insecure-wide-links':
-    command => "/bin/sed -i \'/\\[global\\]/a allow insecure wide links = yes\' /etc/samba/smb.conf"
+    command => "/bin/sed -i -e \'/\\[global\\]/a allow insecure wide links = yes\' -e \'/\\[global\\]/a server min protocol = NT1\' /etc/samba/smb.conf"
   }
 
   # Leak a flag/string to root directory
