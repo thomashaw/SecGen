@@ -507,7 +507,17 @@ def stage9():
             out('no-signal', f'There is no alert for {ip} yet. Wait for your rule to run, run the playbook, '
                              'then say ready.')
         return
-    still_open = [h for h in mine if h['_source'].get('signal', {}).get('status') == 'open']
+    # A threshold rule alerts again on each run while the attack is inside its look-back window, so an alert can
+    # arrive after the playbook has run. Only an open alert older than the newest handled one was missed.
+    def is_open(h):
+        return h['_source'].get('signal', {}).get('status') == 'open'
+
+    def ts(h):
+        return h['_source'].get('@timestamp', '')       # ISO 8601 UTC, so strings compare in time order
+
+    cutoff = max((ts(h) for h in mine if not is_open(h)), default=None)
+    still_open = [h for h in mine if is_open(h) and (cutoff is None or ts(h) <= cutoff)]
+    late = [h for h in mine if is_open(h) and cutoff is not None and ts(h) > cutoff]
     status, cases = es('POST', '/.kibana/_search',
                        {'size': 200, 'query': {'terms': {'type': ['cases', 'cases-comments']}}})
     has_case = status == 'ok' and ip in json.dumps(cases)
@@ -524,7 +534,12 @@ def stage9():
         out('incomplete', 'Not yet: ' + '; '.join(problems) + '. Fix the playbook, run it again, then say ready.')
         return
     clear('stage9')
-    out('contained', f'{ip} is blocked, the scanner is not, the alert is handled and the case is open.')
+    note = ''
+    if late:
+        note = (f' Your rule has raised {len(late)} more alert(s) for {ip} since the playbook ran: a threshold rule '
+                'alerts again on every run while the attack is inside its look-back window, which is why real '
+                'playbooks run on a schedule.')
+    out('contained', f'{ip} is blocked, the scanner is not, the alert is handled and the case is open.' + note)
 
 
 def main():
