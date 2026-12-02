@@ -20,23 +20,23 @@ class jenkins_cli::install {
     }
   }
 
-  # This old Jenkins needs Java 8, which only Debian stretch packages. Stretch is
-  # on archive.debian.org; on KVM guests that is reached through the local
-  # package mirror (the provisioning network has no direct route out). Its keys
-  # may be in the removed-keys keyring on newer bases, so trust both keyrings,
-  # and its Release file is long past any Valid-Until.
-  $stretch_url = secgen_functions::mirror_url('http://archive.debian.org/debian/')
-  $stretch_keys = '/usr/share/keyrings/debian-archive-keyring.gpg,/usr/share/keyrings/debian-archive-removed-keys.gpg'
-  file { '/etc/apt/sources.list.d/stretch.list':
-    ensure  => file,
-    content => "deb [check-valid-until=no signed-by=${stretch_keys}] ${stretch_url} stretch main\n",
+  # Jenkins 2.32.1 needs Java 8, which no supported Debian release packages
+  # (the stretch archive isn't reachable from the provisioning network). Fetch
+  # Temurin 8, as apache_druid_rce does, into a private directory so it doesn't
+  # clash with any other module's JDK; the unit file runs it by path.
+  $jdk_dir = '/opt/jenkins_cli-jdk8'
+  ensure_packages(['wget', 'ca-certificates'])
+  exec { 'jenkins_cli-download-jdk8':
+    cwd     => '/tmp',
+    command => 'wget -q -O /tmp/jenkins_cli-jdk8.tar.gz https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u432-b06/OpenJDK8U-jdk_x64_linux_hotspot_8u432b06.tar.gz',
+    creates => "${jdk_dir}/bin/java",
+    timeout => 600,
+    require => Package['wget', 'ca-certificates'],
   }
-  -> exec { 'update-packages':
-    command => 'apt update'
-  }
-  -> package { 'install-jdk8':
-    ensure => installed,
-    name   => 'openjdk-8-jdk',
+  -> exec { 'jenkins_cli-install-jdk8':
+    command => "mkdir -p ${jdk_dir} && tar -xzf /tmp/jenkins_cli-jdk8.tar.gz -C ${jdk_dir} --strip-components=1 && rm -f /tmp/jenkins_cli-jdk8.tar.gz",
+    creates => "${jdk_dir}/bin/java",
+    timeout => 300,
   }
 
   exec { 'rebuild-archive':
@@ -49,7 +49,8 @@ class jenkins_cli::install {
     mode    => '0755',
   }
   -> service { 'jenkins':
-    ensure => running,
-    enable => true,
+    ensure  => running,
+    enable  => true,
+    require => Exec['jenkins_cli-install-jdk8'],
   }
 }

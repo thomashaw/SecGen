@@ -15,7 +15,7 @@ class JenkinsCliTest < PostProvisionTest
       if username
         test_local_command("#{username} user exists", "id #{username}", username)
       end
-      test_local_command('java available', 'java -version 2>&1', 'version')
+      test_local_command('Java 8 runtime installed', '/opt/jenkins_cli-jdk8/bin/java -version 2>&1', 'version "1.8')
     end
     tier(2) do
       test_service_up
