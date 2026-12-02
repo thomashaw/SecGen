@@ -1094,8 +1094,9 @@ class PostProvisionTest
   # share: lists the shares (-L); with share: connects to //rhost/share and runs
   # `commands` (smbclient -c). Returns {stdout:, exit_status:, cmd:}; stderr is
   # folded into stdout, where smbclient prints its NT_STATUS errors.
-  def smbclient_from_attacker(attacker:, rhost:, share: nil, commands: nil, timeout: 60)
+  def smbclient_from_attacker(attacker:, rhost:, share: nil, commands: nil, extra_args: [], timeout: 60)
     argv = share ? ['smbclient', "//#{rhost}/#{share}", '-N'] : ['smbclient', '-L', "//#{rhost}", '-N']
+    argv += extra_args
     argv += ['-c', commands] if commands
     cmd = argv.map { |a| Shellwords.escape(a) }.join(' ')
     result = run_on_system(attacker, "#{cmd} 2>&1", timeout: timeout)
