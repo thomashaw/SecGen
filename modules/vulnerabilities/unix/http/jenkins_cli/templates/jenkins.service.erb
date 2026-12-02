@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 User=<%= @user %>
-ExecStart=/bin/sh -c "java -Djenkins.install.runSetupWizard=false -jar /usr/local/bin/jenkins.war --httpPort=<% @port %>"
+ExecStart=/bin/sh -c "/usr/lib/jvm/java-8-openjdk-amd64/bin/java -Djenkins.install.runSetupWizard=false -jar /usr/local/bin/jenkins.war --httpPort=<%= @port %>"
 Restart=on-abort
 RestartSec=1
 

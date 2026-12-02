@@ -20,10 +20,16 @@ class jenkins_cli::install {
     }
   }
 
-  # This generates a repo file so we can get packages from debian stretch
+  # This old Jenkins needs Java 8, which only Debian stretch packages. Stretch is
+  # on archive.debian.org; on KVM guests that is reached through the local
+  # package mirror (the provisioning network has no direct route out). Its keys
+  # may be in the removed-keys keyring on newer bases, so trust both keyrings,
+  # and its Release file is long past any Valid-Until.
+  $stretch_url = secgen_functions::mirror_url('http://archive.debian.org/debian/')
+  $stretch_keys = '/usr/share/keyrings/debian-archive-keyring.gpg,/usr/share/keyrings/debian-archive-removed-keys.gpg'
   file { '/etc/apt/sources.list.d/stretch.list':
-    ensure => file,
-    source => 'puppet:///modules/jenkins_cli/stretch.list'
+    ensure  => file,
+    content => "deb [check-valid-until=no signed-by=${stretch_keys}] ${stretch_url} stretch main\n",
   }
   -> exec { 'update-packages':
     command => 'apt update'
