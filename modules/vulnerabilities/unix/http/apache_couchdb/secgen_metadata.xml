@@ -59,6 +59,12 @@
   <msf_module>exploit/multi/http/apache_couchdb_erlang_rce</msf_module>
   <hint>This exploit is based off on 1F98D's Erlang Cookie - Remote Code Execution </hint>
 
+  <!-- installs a buster-only couchdb .deb that depends on libmozjs-60, which
+       Debian 12 doesn't ship -->
+  <conflict>
+    <module_path>.*bases/debian_bookworm.*</module_path>
+  </conflict>
+
   <requires>
     <type>update</type>
   </requires>
