@@ -56,10 +56,9 @@ def decide(ip, intel_row):
     """TODO 2: choose the response for ip. Return 'block', 'ignore' or 'ask'.
 
     intel_row is what enrich() returned (a row, or None).
-      - verdict 'malicious': 'block' (known bad, so no need to wait for a person)
-      - verdict 'authorised': 'ignore' (expected activity, such as our own scanner)
-      - anything else, including an address the list does not know: 'ask'
-        (the analyst decides; automation should not block what it cannot vouch for)
+    'block' acts at once with no person involved; 'ignore' closes the alerts as expected
+    activity; 'ask' leaves the choice to the analyst. Look at the verdicts used in
+    threat_intel.csv and decide which ones the playbook can safely act on by itself.
     """
     raise NotImplementedError("TODO 2 (decide): return 'block', 'ignore' or 'ask'")
 
@@ -70,7 +69,7 @@ def contain(ip):
     run_on_desktop(args) runs one command on the desktop as the soar user and returns
     (ok, output). That user may run /usr/sbin/iptables as root with 'sudo -n' and
     nothing else. Insert a rule at the top of the INPUT chain that drops everything
-    from ip, for example run_on_desktop(['sudo', '-n', '/usr/sbin/iptables', ...]).
+    from ip.
     """
     raise NotImplementedError('TODO 3 (contain): block ip with iptables on the desktop')
 

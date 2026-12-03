@@ -48,10 +48,15 @@
   q_victim = Regexp.escape($victim_user)
   $answer_1 = "#{q_victim}\\W+#{q_ip}|#{q_ip}\\W+#{q_victim}"
   $answer_2 = $wrong_guesses.size.to_s
-  $answer_3 = "(?:(?:/usr)?/bin/)?#{Regexp.escape($sudo_name)}"
+  # Auditbeat's process.executable shows the resolved program (python3.11, mawk), so accept that too.
+  program_answer = lambda do |name|
+    core = { 'python3' => 'python3(?:\\.\\d+)?', 'awk' => '[mg]?awk' }[name] || Regexp.escape(name)
+    "(?:(?:/usr)?/bin/)?#{core}"
+  end
+  $answer_3 = program_answer.call($sudo_name)
   $answer_4 = Regexp.escape($backdoor_user)
   $answer_5 = "(?:/tmp/)?#{Regexp.escape(File.basename($archive))}"
-  $answer_6 = "(?:(?:/usr)?/bin/)?#{Regexp.escape($tamper_tool)}"
+  $answer_6 = program_answer.call($tamper_tool)
 
   # The attack driver, rendered with the values above and shipped inside each pre_shell.
   chain = ERB.new(File.read(self.templates_path + 'siem_chain.py.erb'), eoutvar: '_chain_erbout').result(binding)
@@ -202,7 +207,7 @@
 		</condition>
 <%= $chain_problems -%>
 		<quiz>
-			<question>In the brute force, how many wrong passwords did the attacker try before getting in? Count login attempts (sshd writes one "Failed password" line for each), not audit events.</question>
+			<question>In the brute force, how many wrong passwords did the attacker try before getting in? Answer with a number. Count password attempts, not log events.</question>
 			<answer><%= $answer_2 %></answer>
 			<correct_answer_response>:) <%= $flags.pop %></correct_answer_response>
 			<trigger_next_attack />
@@ -251,7 +256,7 @@
 
 	<!-- 5: staging for exfiltration -->
 	<attack>
-		<prompt>The attacker gathers some files to take away, sends them, and deletes the evidence from the disk. Say 'ready'.</prompt>
+		<prompt>The attacker packs up some files to take away, then deletes the archive from the disk. Say 'ready'.</prompt>
 		<pre_shell><%= run_stage(5) %></pre_shell>
 		<get_shell>false</get_shell>
 		<suppress_command_output_feedback />
@@ -316,7 +321,7 @@
 
 	<!-- 8: tune out a false positive -->
 	<attack>
-		<prompt><%= $admin_user %>, who looks after your desktop, often mistypes their password when logging in there over SSH, and your rule will alert on it. Tune the rule so it ignores <%= $admin_user %>'s typos on the desktop but still catches attackers. Say 'ready' to run both; say 'ready' again a minute or two later and I will check which ones your rule alerted on.</prompt>
+		<prompt>An administrator who looks after your desktop often mistypes their password when logging in to it over SSH, and your rule will alert on it. Tune the rule so it ignores the administrator's typos but still catches attackers. Say 'ready' to run both; say 'ready' again a minute or two later and I will check which ones your rule alerted on.</prompt>
 		<pre_shell><%= run_stage(8) %></pre_shell>
 		<get_shell>false</get_shell>
 		<condition>
@@ -333,6 +338,10 @@
 			<message>That is a false positive.</message>
 		</condition>
 		<condition>
+			<output_matches>\[missed\]</output_matches>
+			<message>That is a false negative. The next 'ready' runs both again.</message>
+		</condition>
+		<condition>
 			<output_matches>\[waiting\]</output_matches>
 			<message>Not yet.</message>
 		</condition>
@@ -345,7 +354,7 @@
 
 	<!-- 9: SOAR playbook -->
 	<attack>
-		<prompt>Detection is no use if nobody responds in time. On the SIEM server, finish the playbook in ~/soar/ (the lab sheet explains each TODO) so that, for each open alert, it looks the source address up in the threat intelligence list, blocks malicious addresses on your desktop, leaves the authorised scanner alone, marks the alert as in progress and opens a case. Say 'ready' and I will launch two brute forces; run your playbook, then say 'ready' again.</prompt>
+		<prompt>Detection is no use if nobody responds in time. On the siem_management VM, finish the playbook in ~/soar/ (the lab sheet explains each TODO) so that, for each open alert, it looks the source address up in the threat intelligence list, blocks malicious addresses on your desktop, leaves the authorised scanner alone, marks the alert as in progress and opens a case. Say 'ready' and I will launch two brute forces; run your playbook, then say 'ready' again.</prompt>
 		<pre_shell><%= run_stage(9) %></pre_shell>
 		<get_shell>false</get_shell>
 		<condition>
