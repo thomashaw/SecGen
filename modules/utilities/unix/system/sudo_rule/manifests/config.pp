@@ -3,6 +3,10 @@ class sudo_rule::config {
   $username = $secgen_parameters['username'][0]
   $commands = $secgen_parameters['commands'].filter |$c| { $c != '' }
   $nopasswd = str2bool($secgen_parameters['nopasswd'][0])
+  $given_name = $secgen_parameters['rule_name'] ? {
+    Array   => "${secgen_parameters['rule_name'][0]}",
+    default => '',
+  }
 
   ensure_packages(['sudo'])
 
@@ -11,8 +15,12 @@ class sudo_rule::config {
     $command_list = join($commands, ', ')
 
     # Debian's /etc/sudoers already has @includedir /etc/sudoers.d. sudo skips
-    # files there whose names contain a dot, so the name keeps the username only.
-    file { "/etc/sudoers.d/secgen-${username}":
+    # files there whose names contain a dot, so the name keeps to [A-Za-z0-9_-].
+    $rule_file = $given_name ? {
+      /^[A-Za-z0-9_-]+$/ => $given_name,
+      default            => "secgen-${username}",
+    }
+    file { "/etc/sudoers.d/${rule_file}":
       ensure       => file,
       owner        => 'root',
       group        => 'root',

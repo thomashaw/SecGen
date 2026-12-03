@@ -14,7 +14,9 @@ class SudoRuleTest < PostProvisionTest
     username = (self.json_inputs['username'] || [])[0].to_s
     commands = (self.json_inputs['commands'] || []).reject(&:empty?)
     nopasswd = (self.json_inputs['nopasswd'] || ['true'])[0].to_s == 'true'
-    file = "/etc/sudoers.d/secgen-#{username}"
+    rule_name = (self.json_inputs['rule_name'] || [])[0].to_s
+    rule_name = "secgen-#{username}" unless rule_name.match?(/\A[A-Za-z0-9_-]+\z/)
+    file = "/etc/sudoers.d/#{rule_name}"
 
     tier(1) do
       test_local_command("#{file} present", "test -f #{Shellwords.escape(file)} && echo ok", 'ok')
