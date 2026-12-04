@@ -56,11 +56,6 @@ def out(tag, msg=''):
     print(f'[{tag}] {msg}'.rstrip(), flush=True)
 
 
-def progress(msg):
-    """Sent to the chat straight away by the bot (HB_PROGRESS lines), not kept in the output."""
-    print(f'HB_PROGRESS: {msg}', flush=True)
-
-
 # ---------------------------------------------------------------- local helpers
 
 def sh(args, **kw):
@@ -387,10 +382,7 @@ def launch(name, extra):
 
 def poll(t0, test, seconds=75):
     """Re-query signals until test(hits) returns a verdict or time runs out."""
-    start = time.time()
-    deadline = start + seconds
-    reported = 0
-    progress(f'Checking the SIEM for your alert (up to {seconds} s)...')
+    deadline = time.time() + seconds
     while True:
         status, hits = signals_since(t0)
         if status != 'ok':
@@ -398,10 +390,6 @@ def poll(t0, test, seconds=75):
         verdict = test(hits)
         if verdict or time.time() >= deadline:
             return 'ok', verdict
-        elapsed = int(time.time() - start)
-        if elapsed - reported >= 20:
-            reported = elapsed
-            progress(f'Still checking... ({elapsed}/{seconds} s)')
         time.sleep(10)
 
 

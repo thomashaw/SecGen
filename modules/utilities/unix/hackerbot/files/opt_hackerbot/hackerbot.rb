@@ -323,18 +323,7 @@ def read_bots (irc_server_ip_address)
             pre_shell_cmd = bots[bot_name]['attacks'][current]['pre_shell'].to_s.clone
             pre_shell_cmd.gsub!(/{{chat_ip_address}}/, m.user.host.to_s)
 
-            # Like backticks (stdout only, via the shell), but a line starting HB_PROGRESS: is sent to the
-            # chat as soon as it is printed and left out of the output, so a slow command can report progress.
-            pre_output = ''
-            IO.popen(pre_shell_cmd) do |io|
-              io.each_line do |line|
-                if line.start_with?('HB_PROGRESS:')
-                  m.reply line.sub('HB_PROGRESS:', '').strip
-                else
-                  pre_output << line
-                end
-              end
-            end
+            pre_output = `#{pre_shell_cmd}`
             unless bots[bot_name]['attacks'][current].key?('suppress_command_output_feedback')
               m.reply "FYI: #{pre_output}"
             end
