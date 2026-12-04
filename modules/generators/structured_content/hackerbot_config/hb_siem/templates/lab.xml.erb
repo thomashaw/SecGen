@@ -67,6 +67,13 @@
     "#{$install_chain}; python3 /root/siem_chain/chain.py #{n} 2>&amp;1"
   end
 
+  # For the slow stages (7, 8), run the stage as the attack's get_shell: until the shell at the end answers the
+  # bot's "echo shelltest", the bot posts '...' every 5 seconds, so the student can see it is still working.
+  # The stage's output goes to a file ($O) that post_command prints for the conditions.
+  def run_stage_waiting(n)
+    "#{$install_chain}; O=$(mktemp); export O; python3 /root/siem_chain/chain.py #{n} &lt;/dev/null &gt;$O 2&gt;&amp;1; exec bash"
+  end
+
   # Kill-chain stages (1-6) print one tagged line; these handle every tag but success.
   $chain_problems = <<~XML
 		<condition>
@@ -157,8 +164,8 @@
 		<getting_shell>Here we go...</getting_shell>
 		<getting_shell>Working on it, this can take a minute...</getting_shell>
 		<getting_shell>Attack underway...</getting_shell>
-		<got_shell>We are in to your system.</got_shell>
-		<got_shell>We have shell.</got_shell>
+		<got_shell>Done.</got_shell>
+		<got_shell>Finished.</got_shell>
 		<repeat>Let me know when you are 'ready', if you want to move on to another attack, say 'next', or 'previous' and I'll move things along.</repeat>
 		<repeat>Say 'ready', 'next', or 'previous'.</repeat>
 
@@ -297,8 +304,9 @@
 	<!-- 7: detection rule -->
 	<attack>
 		<prompt>Answering questions after the event is too slow. In Kibana's Security app, create a detection rule that raises an alert when one IP address fails to log in over SSH 5 or more times. Then say 'ready': I will launch a brute force from a new address, and when you say 'ready' again I will check the SIEM for your alert. If there is none, I launch a fresh one.</prompt>
-		<pre_shell><%= run_stage(7) %></pre_shell>
-		<get_shell>false</get_shell>
+		<get_shell><%= run_stage_waiting(7) %></get_shell>
+		<post_command>cat "$O"; rm -f "$O"</post_command>
+		<shell_fail_message>The check did not finish in time. Say 'ready' to try again.</shell_fail_message>
 		<condition>
 			<output_matches>\[launched\]</output_matches>
 			<message>Say 'ready' again once your rule has had time to run.</message>
@@ -318,8 +326,9 @@
 	<!-- 8: tune out a false positive -->
 	<attack>
 		<prompt>An administrator who looks after your desktop often mistypes their password when logging in to it over SSH, and your rule will alert on it. Tune the rule so it ignores the administrator's typos but still catches attackers. Say 'ready' to run both; say 'ready' again a minute or two later and I will check which ones your rule alerted on.</prompt>
-		<pre_shell><%= run_stage(8) %></pre_shell>
-		<get_shell>false</get_shell>
+		<get_shell><%= run_stage_waiting(8) %></get_shell>
+		<post_command>cat "$O"; rm -f "$O"</post_command>
+		<shell_fail_message>The check did not finish in time. Say 'ready' to try again.</shell_fail_message>
 		<condition>
 			<output_matches>\[launched\]</output_matches>
 			<message>Say 'ready' again once your rule has had time to run.</message>
