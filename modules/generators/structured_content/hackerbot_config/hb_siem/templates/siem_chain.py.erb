@@ -411,19 +411,34 @@ def stage7():
         data = launch('stage7', {})
         if not data:
             return
+        data['ips'] = [data['ip']]
+        save('stage7', data)
         with Alias(data['ip']):
             spray(data['ip'], 10)
         out('launched', f"Brute force launched from {data['ip']} against {DESKTOP}. Give your rule a minute "
-                        'or two to run, then say ready and I will check the SIEM for an alert.')
+                        'or two to run, then say ready. The check can take over a minute, so wait for my reply.')
         return
-    status, verdict = poll(data['t0'], lambda hits: 'hit' if any(mentions(h, {data['ip']}) for h in hits) else None)
+    ips = data.get('ips') or [data['ip']]
+    status, verdict = poll(data['t0'], lambda hits: next((ip for ip in ips if any(mentions(h, {ip}) for h in hits)), None))
     if status != 'ok':
         report_es_problem(status)
-    elif verdict:
+        return
+    if verdict:
         clear('stage7')
-        out('detected', f"Your rule raised an alert for {data['ip']}.")
-    else:
-        not_yet('stage7', data)
+        out('detected', f"Your rule raised an alert for the brute force from {verdict}.")
+        return
+    # No alert. A rule only searches its own look-back window, so a rule made or changed after the attack may
+    # never see it: launch a fresh one rather than re-check the old one. An alert on any earlier launch still counts.
+    old = data['ip']
+    data['ip'] = random_lab_ip(150, 199, avoid=[CHAIN_IP] + ips[-10:])
+    data['ips'] = ips + [data['ip']]
+    data['epoch'] = time.time()
+    save('stage7', data)
+    with Alias(data['ip']):
+        spray(data['ip'], 10)
+    out('relaunched', f"No alert for the brute force from {old}. Your rule only searches the last few minutes "
+                      f"each time it runs, so I have launched a fresh brute force from {data['ip']}. Give your "
+                      'rule a minute or two to run, then say ready again.')
 
 
 def admin_typos():

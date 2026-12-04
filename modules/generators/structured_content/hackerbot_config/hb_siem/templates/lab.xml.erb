@@ -296,7 +296,7 @@
 
 	<!-- 7: detection rule -->
 	<attack>
-		<prompt>Answering questions after the event is too slow. In Kibana's Security app, create a detection rule that raises an alert when one IP address fails to log in over SSH 5 or more times. Then say 'ready': I will launch a brute force from a new address, and when you say 'ready' again I will check the SIEM for your alert.</prompt>
+		<prompt>Answering questions after the event is too slow. In Kibana's Security app, create a detection rule that raises an alert when one IP address fails to log in over SSH 5 or more times. Then say 'ready': I will launch a brute force from a new address, and when you say 'ready' again I will check the SIEM for your alert. If there is none, I launch a fresh one.</prompt>
 		<pre_shell><%= run_stage(7) %></pre_shell>
 		<get_shell>false</get_shell>
 		<condition>
@@ -309,12 +309,8 @@
 			<trigger_next_attack />
 		</condition>
 		<condition>
-			<output_matches>\[waiting\]</output_matches>
-			<message>Not yet.</message>
-		</condition>
-		<condition>
-			<output_matches>\[expired\]</output_matches>
-			<message>The next 'ready' launches a fresh attack.</message>
+			<output_matches>\[relaunched\]</output_matches>
+			<message>Not yet. The check can take over a minute, so wait for my reply before you say 'ready' again.</message>
 		</condition>
 <%= $check_problems -%>
 	</attack>
