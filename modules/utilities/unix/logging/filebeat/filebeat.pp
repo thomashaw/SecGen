@@ -19,10 +19,16 @@ unless defined('analysis_alert_action_client') {
   # filebeat::prospector template writes a 'filebeat: prospectors:' map that
   # 7.x cannot load. The old doc_type label is kept as a tag.
   filebeat::input { 'syslogs':
-    paths => [
+    paths          => [
       '/var/log/auth.log',
       '/var/log/syslog',
     ],
-    tags  => ['syslog-beat'],
+    tags           => ['syslog-beat'],
+    # Read new lines within a second or two (the defaults let an idle log wait
+    # up to 10s), and notice a freshly rotated file quickly: otherwise an
+    # attacker who edits a log straight after an event can remove it before
+    # it is sent to the SIEM.
+    scan_frequency => '2s',
+    max_backoff    => '1s',
   }
 }
