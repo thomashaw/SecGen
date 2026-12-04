@@ -276,13 +276,13 @@
 
 	<!-- 6: covering tracks -->
 	<attack>
-		<prompt>Finally the attacker covers their tracks on the desktop. Before you say 'ready', note down the attacker's IP address.</prompt>
+		<prompt>Finally the attacker covers their tracks on the desktop. Before you say 'ready', grep /var/log/auth.log on the desktop for the attacker's IP address, so you can compare afterwards.</prompt>
 		<pre_shell><%= run_stage(6) %></pre_shell>
 		<get_shell>false</get_shell>
 		<suppress_command_output_feedback />
 		<condition>
 			<output_matches>\[stage-done\]</output_matches>
-			<message>Done. Look for that address in auth.log on the desktop, then compare it with what the SIEM still holds.</message>
+			<message>Done. Grep auth.log on the desktop again, then compare it with what the SIEM still holds.</message>
 			<trigger_quiz />
 		</condition>
 <%= $chain_problems -%>
