@@ -44,9 +44,18 @@
   <!-- Pulls in the PostgreSQL service (Debian service on bookworm). This module
        must not declare software_name=postgresql itself, or the requirement
        self-satisfies and the service is never added. -->
-  <requires>
-    <software_name>postgresql</software_name>
-  </requires>
+  <!-- The service binds every interface and lets this role log in from any
+       host (md5); this module creates the role as an md5-hashed superuser. -->
+  <requires_with_params>
+    <service module_path=".*/database/postgresql">
+      <input into="listen_addresses" append="true">
+        <value>*</value>
+      </input>
+      <input into="remote_users" append="true">
+        <input_fact>username</input_fact>
+      </input>
+    </service>
+  </requires_with_params>
 
   <CyBOK KA="NS" topic="Network protocols and vulnerability">
     <keyword>DATABASE</keyword>

@@ -39,10 +39,8 @@
     <value>readfiledb</value>
   </default_input>
 
-  <!-- pg_hba.conf method for the role. The PostgreSQL 15 server default encrypts
-       passwords with scram-sha-256, which modern Metasploit speaks, so the shared
-       pg_hba rule uses it too; md5 also works if the scenario sets it on both the
-       service and this module. -->
+  <!-- pg_hba.conf method for the role, passed on to the service, which stores the
+       password to match (scram-sha-256 or md5). -->
   <default_input into="auth_method">
     <value>scram-sha-256</value>
   </default_input>
@@ -80,9 +78,28 @@
     <module_path>.*bases/(?!debian_bookworm).*</module_path>
   </conflict>
 
-  <requires>
-    <software_name>postgresql</software_name>
-  </requires>
+  <!-- The service creates the role (with this module's username, password and
+       auth_method) and the database it owns, and opens the cluster to the
+       network; this module only grants the role pg_read_server_files. -->
+  <requires_with_params>
+    <service module_path=".*/database/postgresql">
+      <input into="username">
+        <input_fact>username</input_fact>
+      </input>
+      <input into="password">
+        <input_fact>password</input_fact>
+      </input>
+      <input into="database_name">
+        <input_fact>database_name</input_fact>
+      </input>
+      <input into="auth_method">
+        <input_fact>auth_method</input_fact>
+      </input>
+      <input into="listen_addresses" append="true">
+        <value>*</value>
+      </input>
+    </service>
+  </requires_with_params>
 
   <CyBOK KA="OSV" topic="Operating System Hardening">
     <keyword>ACCESS CONTROLS</keyword>

@@ -2,10 +2,7 @@ require 'shellwords'
 require_relative '../../../../../lib/post_provision_test'
 
 class PostgresReadfileTest < PostProvisionTest
-  # The PostgreSQL port is fixed by the required postgresql service module
-  # (5432, its default); this module declares no port read_fact, so the port is
-  # referenced directly here.
-  POSTGRES_PORT = 5432
+  # The port belongs to the required postgresql service; read from its inputs.
   CONF_DIR = '/etc/postgresql/15/main'.freeze
 
   def initialize
@@ -26,16 +23,26 @@ class PostgresReadfileTest < PostProvisionTest
     filename  = (self.json_inputs['leaked_filenames'] || []).first
     flag_text = (self.json_inputs['strings_to_leak'] || []).first
     flag_path = (storage && filename) ? "#{storage}/#{filename}" : nil
+    # This module forwards its role settings to the service, so the service's
+    # final inputs must hold the same values.
+    service   = get_json_inputs('postgresql')
+    pg_port   = (service['port']&.first || 5432).to_i
 
     tier(1) do
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
       test_local_command('psql client installed', 'which psql', 'psql')
-      # The cluster is exposed on every interface (the service module binds '*'
-      # from the shared listen_addresses input), which makes the role reachable.
+      # The service binds every interface because this module appends '*' to its
+      # shared listen_addresses input; check the running server's value.
       test_local_command('cluster exposed on all interfaces',
-                         "grep -E \"^listen_addresses\\s*=\\s*'\\*'\" #{CONF_DIR}/conf.d/secgen.conf",
-                         'listen_addresses')
-      # The remote pg_hba rule was appended for the role.
+                         "runuser -u postgres -- psql -p #{pg_port} -tAc 'SHOW listen_addresses'", '*')
+      %w[username password database_name auth_method].each do |k|
+        if service[k]&.first.to_s == self.json_inputs[k]&.first.to_s
+          pass_check("service received #{k} from this module")
+        else
+          fail_check("service received #{k} from this module", 'the postgresql service inputs differ (scenario also set it?)')
+        end
+      end
+      # The service's network pg_hba rule for the role.
       if database && username && method
         test_local_command('pg_hba.conf remote rule for the role',
                            "grep -E '^host\\s+#{database}\\s+#{username}\\s+0\\.0\\.0\\.0/0\\s+#{method}\\s*$' #{CONF_DIR}/pg_hba.conf",
@@ -55,14 +62,14 @@ class PostgresReadfileTest < PostProvisionTest
     end
 
     tier(2) do
-      test_service_up(port: POSTGRES_PORT)
-      test_local_command('cluster accepts connections', "pg_isready -p #{POSTGRES_PORT}", 'accepting connections')
+      test_service_up(port: pg_port)
+      test_local_command('cluster accepts connections', "pg_isready -p #{pg_port}", 'accepting connections')
       # listen_addresses '*' binds every interface, so the role is reachable off-box.
       test_local_command('listens on all interfaces',
-                         "ss -ltn | grep -E '(0\\.0\\.0\\.0|\\*):#{POSTGRES_PORT}\\s'", ":#{POSTGRES_PORT}")
+                         "ss -ltn | grep -E '(0\\.0\\.0\\.0|\\*):#{pg_port}\\s'", ":#{pg_port}")
 
       if username && password && database
-        psql = "PGPASSWORD=#{Shellwords.escape(password)} psql -h 127.0.0.1 -p #{POSTGRES_PORT} " \
+        psql = "PGPASSWORD=#{Shellwords.escape(password)} psql -h 127.0.0.1 -p #{pg_port} " \
                "-U #{Shellwords.escape(username)} -d #{Shellwords.escape(database)} -tA"
         test_local_command('remote role authenticates over the network',
                            "#{psql} -c 'select current_database()'", database)
@@ -88,14 +95,14 @@ class PostgresReadfileTest < PostProvisionTest
       aux = run_msf_module('auxiliary/admin/postgres/postgres_readfile',
                            options: { 'USERNAME' => username, 'PASSWORD' => password,
                                       'DATABASE' => database, 'RFILE' => flag_path,
-                                      'RPORT' => POSTGRES_PORT, 'VERBOSE' => false },
+                                      'RPORT' => pg_port, 'VERBOSE' => false },
                            label: 'postgres readfile')
       next unless aux
 
       if aux[:msf_output].to_s.include?(flag_text)
         pass_check('postgres_readfile discloses the planted file',
                    "File read confirmed: postgres_readfile on #{aux[:attacker]} read #{flag_path} " \
-                   "through pg_read_server_files on #{aux[:rhost]}:#{POSTGRES_PORT} and returned the planted flag",
+                   "through pg_read_server_files on #{aux[:rhost]}:#{pg_port} and returned the planted flag",
                    tier: 3)
       else
         fail_check('postgres_readfile discloses the planted file',
