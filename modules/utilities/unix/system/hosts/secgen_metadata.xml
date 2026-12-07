@@ -18,6 +18,11 @@
   <read_fact>IP_addresses</read_fact>
   <read_fact>hostnames</read_fact>
 
+  <!-- lib/ is puppetlabs-host_core 1.3.0, vendored because Puppet 6+ dropped
+       the core host type. Its metadata.json is deliberately left out: on
+       Puppet 5 (Debian 10) a module with a metadata.json can only see the
+       modules it lists as dependencies, so hosts::config could not call
+       secgen_functions::get_parameters. -->
   <conflict>
     <!-- don't use this version with older distros -->
     <module_path>.*bases/debian_(stretch|wheezy)</module_path>
