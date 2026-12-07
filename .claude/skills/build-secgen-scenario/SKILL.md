@@ -171,8 +171,9 @@ is still handed to the module, so whether it does anything depends on the
 module's code, not its metadata:
 
 - **The code doesn't read it:** the input is silently ignored, the classic "I
-  set it but nothing changed" bug. Example: `iterations` on the base64 flag
-  generator, which takes no inputs.
+  set it but nothing changed" bug. Example: CTFs that pass `jenkins_cli` an
+  encoded second flag in `strings_to_pre_leak`; the module doesn't read it, so
+  that flag is generated and never placed.
 - **The code happens to read it anyway:** it works today, but nothing that goes
   by the metadata can see it, such as the module's `secgen_test`
   (`json_inputs`) and module and scenario reviews. It breaks without warning
@@ -182,6 +183,12 @@ module's code, not its metadata:
 
 If the module really needs a value it doesn't declare, fix the module (add the
 `read_fact` and a `default_input`), not the scenario.
+
+One exception: `iterations` is built into every generator and encoder that
+runs a `secgen_local/local.rb` (the `StringGenerator` and `StringEncoder` base
+classes in `lib/objects/`). It runs the module that many times, so
+`iterations` 8 on a flag generator gives 8 flags. Pass it without a
+`read_fact`.
 
 **Selectors that can pick several modules** (by `type`, `privilege`, `access`
 or a loose `module_path`): if only some candidates read `NAME`, the input only

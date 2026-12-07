@@ -11,7 +11,8 @@
 # selector can pick, matching attributes the way SecGen does
 # (Module#prepare_required_value: module_path, type and privilege anchored,
 # other attributes such as read_fact unanchored), then checks each key the
-# selector passes directly in <input into="...">:
+# selector passes directly in <input into="..."> (iterations counts as a
+# read_fact of every generator and encoder with a secgen_local/local.rb):
 #   ERROR  no module the selector can pick declares the key as a read_fact
 #   WARN   only some of them do: whether the input is used depends on the
 #          random pick (add read_fact="KEY" to the selector, or narrow it)
@@ -35,6 +36,11 @@ KINDS.each do |kind, dir|
     root = REXML::Document.new(File.read(file)).root
     attrs = Hash.new { |h, k| h[k] = [] }
     root.elements.each { |e| attrs[e.name] << e.text.to_s.strip if e.elements.empty? }
+    # Generators and encoders with a local.rb inherit --iterations from the
+    # StringGenerator / StringEncoder base class (lib/objects/local_string_*.rb).
+    if %w[generator encoder].include?(kind) && File.exist?(File.join(File.dirname(file), 'secgen_local', 'local.rb'))
+      attrs['read_fact'] << 'iterations'
+    end
     modules[kind] << { path: File.dirname(file), attrs: attrs }
   end
 end
