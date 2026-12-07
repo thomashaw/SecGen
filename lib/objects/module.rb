@@ -24,6 +24,15 @@ class Module
 
   attr_accessor :conflicts
   attr_accessor :requires
+  # aligned with requires: nil for a plain <requires>, or for a <requires_with_params> child
+  # {'module_type' => 'service'|'utility', 'inputs' => [{'into', 'append', 'sources' => [[:value|:input_fact, text], ...]}]}
+  attr_accessor :requires_params
+  # aligned with requires: the module instance that satisfied each requirement (set during
+  # resolution; used to re-forward changed values down a chain of requires_with_params)
+  attr_accessor :resolved_dependencies
+  # inputs set on this module by another module's <requires_with_params>:
+  # into => {'base' => values before any forwarding, 'contributions' => [{'source', 'source_id', 'append', 'values'}]}
+  attr_accessor :forwarded_inputs
   attr_accessor :cybok_coverage # a list of xml doc nodes
   attr_accessor :puppet_file
   attr_accessor :puppet_other_path
@@ -38,6 +47,9 @@ class Module
     self.module_type = module_type
     self.conflicts = []
     self.requires = []
+    self.requires_params = []
+    self.resolved_dependencies = nil
+    self.forwarded_inputs = {}
     self.cybok_coverage = []
     self.attributes = {}
     self.output = []
