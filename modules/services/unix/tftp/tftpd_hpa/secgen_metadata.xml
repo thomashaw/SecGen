@@ -6,7 +6,7 @@
   <name>TFTP server (tftpd-hpa)</name>
   <author>SecGen Pipeline</author>
   <module_license>MIT</module_license>
-  <description>A standard, non-vulnerable tftpd-hpa TFTP server from the Debian repositories. It always runs with --secure (clients are confined to the TFTP directory) and, by default, listens on loopback only and refuses uploads. Vulnerability modules require it and add files to the directory or change these settings through the scenario; they do not rewrite /etc/default/tftpd-hpa.</description>
+  <description>A standard, non-vulnerable tftpd-hpa TFTP server from the Debian repositories. It always runs with --secure (clients are confined to the TFTP directory) and, by default, listens on loopback only and refuses uploads. Vulnerability modules require it with requires_with_params and add files to the directory with a file of their own; they never rewrite /etc/default/tftpd-hpa. address, allow_create, secure and extra_directories are shared inputs that vulnerabilities append to, and the most permissive value wins; directory is owned by one module.</description>
 
   <type>tftp</type>
   <platform>linux</platform>
@@ -14,20 +14,38 @@
   <read_fact>address</read_fact>
   <read_fact>directory</read_fact>
   <read_fact>allow_create</read_fact>
+  <read_fact>secure</read_fact>
+  <read_fact>extra_directories</read_fact>
 
-  <!-- host:port for tftpd-hpa's address option. Scenarios set '0.0.0.0:69' to expose the service. -->
+  <!-- Shared. host:port for tftpd-hpa's address option; '0.0.0.0:69' (or ':69')
+       exposes the service. tftpd-hpa takes one address, so an exposed entry
+       anywhere in the list wins, otherwise the first entry is used. -->
   <default_input into="address">
     <value>127.0.0.1:69</value>
   </default_input>
 
-  <!-- The directory clients are confined to (secure mode). Vulnerability modules add files here. -->
+  <!-- Owned (replace). The directory clients are confined to. Vulnerability modules add files here. -->
   <default_input into="directory">
     <value>/srv/tftp</value>
   </default_input>
 
-  <!-- 'true' adds the create option so clients can upload new files; anything else leaves uploads refused -->
+  <!-- Shared. 'true' anywhere in the list adds create, so clients can upload new files. -->
   <default_input into="allow_create">
     <value>false</value>
+  </default_input>
+
+  <!-- Shared. 'false' anywhere in the list drops secure (the chroot into
+       directory). Without it clients request absolute paths, and access is
+       limited to names under directory and extra_directories. -->
+  <default_input into="secure">
+    <value>true</value>
+  </default_input>
+
+  <!-- Shared (append). More directories the server will serve from; only used
+       when secure is off (secure allows exactly one directory). Empty entries
+       are ignored. -->
+  <default_input into="extra_directories">
+    <value></value>
   </default_input>
 
   <!--optional details-->
