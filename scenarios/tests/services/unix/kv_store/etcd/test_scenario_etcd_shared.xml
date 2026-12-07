@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<scenario xmlns="http://www.github/cliffe/SecGen/scenario"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://www.github/cliffe/SecGen/scenario">
+
+  <name>Test: etcd (shared inputs, as stacked vulnerabilities set them)</name>
+  <author>Thomas Shaw</author>
+  <description>Each shared input holds several entries, as when more than one vulnerability appends to it: listen_address 127.0.0.1 and 0.0.0.0 (0.0.0.0 wins) and enable_v2 false and true (true wins). etcd listens on every interface, the attacker VM reaches /health, and a key written over the v2 API reads back.</description>
+
+  <type>test</type>
+
+  <system>
+    <system_name>etcd_target</system_name>
+    <base platform="linux" distro="Debian 12" type="desktop"/>
+<input into_datastore="IP_addresses">
+  <network_ip system="etcd_target"/>
+  <network_ip system="attacker"/>
+</input>
+    <service module_path=".*/kv_store/etcd">
+      <input into="listen_address"><value>127.0.0.1</value><value>0.0.0.0</value></input>
+      <input into="enable_v2"><value>false</value><value>true</value></input>
+    </service>
+
+    <network type="private_network"/>
+
+    <input into_datastore="spoiler_admin_pass">
+      <generator type="strong_password_generator"/>
+    </input>
+    <build type="cleanup">
+      <input into="root_password">
+        <datastore>spoiler_admin_pass</datastore>
+      </input>
+    </build>
+  </system>
+
+<system>
+  <system_name>attacker</system_name>
+  <base distro="Kali" name="MSF"/>
+  <network type="private_network"/>
+  <input into_datastore="spoiler_admin_pass_attacker">
+    <generator type="strong_password_generator"/>
+  </input>
+  <build type="cleanup">
+    <input into="root_password">
+      <datastore>spoiler_admin_pass_attacker</datastore>
+    </input>
+  </build>
+</system>
+</scenario>
