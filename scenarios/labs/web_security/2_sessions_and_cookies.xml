@@ -131,7 +131,7 @@ Throughout the lab, you will learn to self-host PHP pages, use OWASP Zap to anal
             </input>
         </build>
 
-        <utility module_path=".*/hosts_legacy">
+        <utility module_path=".*/system/hosts">
             <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
