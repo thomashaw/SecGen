@@ -87,7 +87,7 @@
     <!-- TODO: get it to all run on Kali without the need for the desktop vm just to hold the evidence files -->
     <!-- This does get HB and the hackerbot web client working, but HB doesn't have the creds to access any evidence files stored on the kali vm -->
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>hackerbot</value>
       </input>
       <input into="IP_addresses">

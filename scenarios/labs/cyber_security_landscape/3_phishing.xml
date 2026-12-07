@@ -176,7 +176,7 @@ reject_all=false</value>
     </vulnerability>
 
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>victim_server</value>
         <value>accountingnow.com</value>
         <value>kali</value>
@@ -218,7 +218,7 @@ reject_all=false</value>
     <!-- TODO user a normal user, and pass accounts to thunderbird -->
 
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>victim_server</value>
         <value>accountingnow.com</value>
         <value>kali</value>

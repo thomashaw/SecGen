@@ -146,7 +146,7 @@ Throughout this lab, you will engage with various learning resources, including 
         </build>
 
         <utility module_path=".*/hosts_legacy">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>
@@ -198,7 +198,7 @@ Throughout this lab, you will engage with various learning resources, including 
 
 
         <utility module_path=".*/hosts">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>

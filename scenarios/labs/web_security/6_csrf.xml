@@ -187,7 +187,7 @@ Throughout the lab, you will engage in hands-on tasks that mirror real-world sce
         </build>
 
         <utility module_path=".*/hosts_legacy">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>
@@ -238,7 +238,7 @@ Throughout the lab, you will engage in hands-on tasks that mirror real-world sce
         </utility>
 
         <utility module_path=".*/hosts">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>
