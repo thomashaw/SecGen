@@ -84,7 +84,7 @@ In `feeling_blu.xml` the crux is easy to miss: the exploit yields RCE as `www-da
 
 ### S3 — Passed inputs match the target module's `read_fact`s
 
-For each `<input into="NAME">` on a module, `NAME` should be a `read_fact` that module declares. An input a module doesn't read is silently ignored — a common cause of "I set it but it had no effect". This requires opening the module's `secgen_metadata.xml` (which is exactly what the module review does; at minimum spot-check the load-bearing inputs like `known_password`, `strings_to_pre_leak`). Conversely, note module inputs the scenario relies on but does **not** set, which then fall back to the module's `default_input` — confirm that default is acceptable for this challenge.
+For each `<input into="NAME">` on a module, `NAME` should be a `read_fact` that module declares. An input a module doesn't read is silently ignored — a common cause of "I set it but it had no effect". Run `ruby .claude/skills/build-secgen-scenario/scripts/check_scenario_inputs.rb <scenario.xml>` from the SecGen root: it reports each input no candidate module declares (`ERROR`) and each one only some candidates declare (`WARN`, the input then depends on the random pick). Treat an `ERROR` as a finding even if the module's code happens to read the key (see the rule in `build-secgen-scenario`). Conversely, note module inputs the scenario relies on but does **not** set, which then fall back to the module's `default_input` — confirm that default is acceptable for this challenge.
 
 Two things a scenario review must not skip here:
 

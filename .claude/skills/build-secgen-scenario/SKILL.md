@@ -135,8 +135,8 @@ Generators you will reach for most:
   `super_user`, `strings_to_leak`, `leaked_filenames`. Feed it into the
   `accounts` datastore (see Accounts below).
 - `flag_generator` — mints a fresh random flag per call. This is how flags are
-  created; it needs no inputs. (`module_path=".*base64"` plus `iterations`
-  encodes the flag.)
+  created; it needs no inputs. (`module_path=".*base64"` picks the generator
+  whose flag body is random base64 characters; it takes no inputs either.)
 - **Password generators — prefer these for any password.** They need no
   wordlist wiring and name the intended crack difficulty:
   `strong_password_generator` (uncrackable — spoiler/admin passwords and any
@@ -159,16 +159,42 @@ Generators you will reach for most:
 Nest freely: a generator's output can feed another generator or an encoder, and
 several children under one `<input>` concatenate into one array.
 
-## Inputs must match the module's `read_fact`s
+## Rule: only pass inputs the module declares as `read_fact`s
 
-`<input into="NAME">` only has an effect if the target module declares `NAME` as
-a `read_fact` in its `secgen_metadata.xml`. An input a module does not read is
-**silently dropped** — the classic "I set it but nothing changed" bug. Before
-wiring an input, check the module's metadata for the fact name (the
-`review-secgen-module` skill does this; `secgen-puppet` explains how a module
-reads facts). Where you omit an input, the module falls back to its
-`default_input` — confirm that default suits your challenge (for example, don't
-let a bruteforce target default to a strong password).
+Every `<input into="NAME">` must name a `read_fact` declared in the
+`secgen_metadata.xml` of **every** module the selector can pick. This applies to
+nested `<generator>` and `<encoder>` selectors too. Check the metadata before
+wiring an input, and run the input check under "Validate cheaply" below.
+
+SecGen does not check scenario inputs against `read_fact`s. An undeclared input
+is still handed to the module, so whether it does anything depends on the
+module's code, not its metadata:
+
+- **The code doesn't read it:** the input is silently ignored, the classic "I
+  set it but nothing changed" bug. Example: `iterations` on the base64 flag
+  generator, which takes no inputs.
+- **The code happens to read it anyway:** it works today, but nothing that goes
+  by the metadata can see it, such as the module's `secgen_test`
+  (`json_inputs`) and module and scenario reviews. It breaks without warning
+  when the module is tidied. Example: the hosts utility
+  declares `hostnames` but falls back to an undeclared `hosts` in its
+  config.pp; scenarios that passed `hosts` relied on that fallback.
+
+If the module really needs a value it doesn't declare, fix the module (add the
+`read_fact` and a `default_input`), not the scenario.
+
+**Selectors that can pick several modules** (by `type`, `privilege`, `access`
+or a loose `module_path`): if only some candidates read `NAME`, the input only
+works on some random picks. Narrow the selector, or add `read_fact="NAME"` so
+only modules that read it can be picked. `read_fact` (like every selector
+attribute except `module_path`, `type` and `privilege`) is matched as an
+unanchored regex, so `read_fact="port"` also matches a module whose fact is
+`ssh_port`; write `read_fact="^port$"` to match exactly.
+
+Where you omit an input, the module falls back to its `default_input`. Confirm
+that default suits your challenge (for example, don't let a bruteforce target
+default to a strong password). `review-secgen-module` checks a module's own
+metadata; `secgen-puppet` explains how a module reads facts.
 
 ## Networking
 
@@ -331,7 +357,22 @@ The sanctioned loop before you ever build a VM (SecGen's "check cheaply" rule):
    once instead, `ruby lib/CyBOK/validate_xml_all_scenarios.rb`. A failure here
    is almost always the namespace trap above or a mistyped element.
 
-2. **Resolve with `build-project`** — generates the project (Vagrantfile +
+2. **Check the inputs against `read_fact`s** with the script bundled in this
+   skill (`scripts/check_scenario_inputs.rb`). Run it from the SecGen root; it
+   needs no gems:
+
+   ```
+   ruby .claude/skills/build-secgen-scenario/scripts/check_scenario_inputs.rb scenarios/tests/<file>.xml
+   ```
+
+   It matches each selector to the modules it can pick, as SecGen does, and
+   reports `ERROR` for an input that none of them declares and `WARN` for one
+   that only some of them declare (see the rule above). Your scenario must
+   have no errors, and any warning needs a reason. Run with no arguments it
+   checks every scenario; older scenarios still report errors, so judge only
+   the files you wrote.
+
+3. **Resolve with `build-project`** — generates the project (Vagrantfile +
    Puppet) without creating any VM, catching unsatisfiable `requires`/`conflict`
    and unresolved modules:
 
@@ -355,7 +396,7 @@ The sanctioned loop before you ever build a VM (SecGen's "check cheaply" rule):
    (The main-checkout path is environment-specific; it is recorded in the
    workspace's local notes. From the main checkout itself no prefix is needed.)
 
-3. Only once both pass is the scenario worth building on real VMs — that is the
+4. Only once all three pass is the scenario worth building on real VMs — that is the
    `secgen-test-pipeline` skill's job.
 
 `build-project` writes a `projects/<id>/` directory (gitignored) under
