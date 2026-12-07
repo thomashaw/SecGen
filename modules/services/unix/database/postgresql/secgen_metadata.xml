@@ -6,7 +6,7 @@
   <name>PostgreSQL database</name>
   <author>Thomas Shaw</author>
   <module_license>MIT</module_license>
-  <description>A standard, non-vulnerable installation of PostgreSQL from the Debian repositories, with one database and one login role. Other modules layer specific misconfigurations on top of it.</description>
+  <description>A standard, non-vulnerable installation of PostgreSQL from the Debian repositories, with one database and one login role. Other modules layer specific misconfigurations on top of it: listen_addresses and remote_users are shared inputs that vulnerabilities append to with requires_with_params.</description>
 
   <type>database</type>
   <platform>linux</platform>
@@ -17,6 +17,7 @@
   <read_fact>password</read_fact>
   <read_fact>listen_addresses</read_fact>
   <read_fact>auth_method</read_fact>
+  <read_fact>remote_users</read_fact>
 
   <default_input into="port">
     <value>5432</value>
@@ -34,7 +35,9 @@
     <generator type="strong_password_generator"/>
   </default_input>
 
-  <!-- 'localhost' or '*' (or any listen_addresses value) -->
+  <!-- Shared (vulnerabilities append to it): 'localhost', '*' or any
+       listen_addresses value. '*' anywhere in the list wins; otherwise the
+       entries are joined with commas. -->
   <default_input into="listen_addresses">
     <value>localhost</value>
   </default_input>
@@ -42,6 +45,13 @@
   <!-- pg_hba.conf method for the created role: scram-sha-256, md5, password, trust ... -->
   <default_input into="auth_method">
     <value>scram-sha-256</value>
+  </default_input>
+
+  <!-- Shared (vulnerabilities append to it): roles allowed to log in from any
+       host, rendered as 'host all <role> 0.0.0.0/0 md5' (and ::/0) at the top of
+       pg_hba.conf. The role itself is created by whoever appends it. -->
+  <default_input into="remote_users">
+    <value></value>
   </default_input>
 
   <!--optional details-->

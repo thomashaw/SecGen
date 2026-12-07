@@ -5,8 +5,26 @@ class postgresql::config {
   $database_name    = $secgen_parameters['database_name'][0]
   $username         = $secgen_parameters['username'][0]
   $password         = $secgen_parameters['password'][0]
-  $listen_addresses = $secgen_parameters['listen_addresses'][0]
   $auth_method      = $secgen_parameters['auth_method'][0]
+
+  # listen_addresses is shared: each module that needs the cluster reachable
+  # appends to it (<requires_with_params append="true">), and the most permissive
+  # value wins, so '*' anywhere in the list binds every interface.
+  $listen_list = $secgen_parameters['listen_addresses'].filter |$a| { $a != '' }
+  $listen_addresses = ('*' in $listen_list) ? {
+    true    => '*',
+    default => join(unique($listen_list), ','),
+  }
+
+  # remote_users is shared too: each entry is a role that may log in from any
+  # host (md5, which PostgreSQL upgrades to SCRAM for a SCRAM-stored password).
+  # The default is one empty entry, dropped here.
+  $remote_users = unique(pick($secgen_parameters['remote_users'], []).filter |$u| { $u != '' })
+  $remote_users.each |$u| {
+    unless $u =~ /^[A-Za-z0-9_.-]+$/ {
+      fail("postgresql: remote_users entry '${u}' is not a plain role name")
+    }
+  }
 
   # Store the role password in the format the pg_hba method expects. PostgreSQL 15
   # defaults to scram-sha-256, so an md5 auth_method would otherwise leave a scram
