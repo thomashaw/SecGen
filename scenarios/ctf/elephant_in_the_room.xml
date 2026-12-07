@@ -120,23 +120,11 @@
       <generator type="strong_password_generator"/>
     </input>
 
-    <service module_path=".*/postgresql">
-      <input into="username">
-        <datastore>b1_pg_user</datastore>
-      </input>
-      <input into="password">
-        <datastore>b1_pg_password</datastore>
-      </input>
-      <input into="database_name">
-        <datastore>b1_pg_database</datastore>
-      </input>
-      <input into="auth_method">
-        <datastore>b1_pg_auth</datastore>
-      </input>
-      <input into="listen_addresses">
-        <value>*</value>
-      </input>
-    </service>
+    <!-- No <service> here: postgres_readfile passes appuser's name, password,
+         database and auth method on to the postgresql service, and both
+         vulnerabilities append '*' to its listen_addresses
+         (<requires_with_params>). postgresql_copy_rce adds the postgres role to
+         the service's remote_users, which writes its network pg_hba rule. -->
 
     <!-- Step 1: read the postgres account's .pgpass (flag 1 + superuser password). -->
     <vulnerability module_path=".*/postgres_readfile">
@@ -187,9 +175,6 @@
       </input>
       <input into="password">
         <datastore>b1_superuser_password</datastore>
-      </input>
-      <input into="auth_method">
-        <value>scram-sha-256</value>
       </input>
     </vulnerability>
 

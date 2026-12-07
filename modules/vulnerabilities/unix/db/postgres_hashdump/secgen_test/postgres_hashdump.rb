@@ -13,9 +13,10 @@ class PostgresHashdumpTest < PostProvisionTest
 
     # Both inputs are observable on the box and are checked below.
     #   username / password — the remote superuser account and its weak password.
-    # The service pins PostgreSQL to the default port 5432 (the service module's own
-    # port input), which is not exposed to this vulnerability module, so the port is
-    # hardcoded here just as the service's own test fixes it.
+    # The listener and the network pg_hba rule come from the postgresql service,
+    # to which this module appends listen_addresses '*' and its username in
+    # remote_users; its port is read from the service's own inputs.
+    pg_port  = (get_json_inputs('postgresql')['port']&.first || 5432).to_i
     username = self.json_inputs['username']&.first || 'dbadmin'
     password = self.json_inputs['password']&.first || 'password123'
     u = Shellwords.escape(username)
@@ -24,9 +25,9 @@ class PostgresHashdumpTest < PostProvisionTest
 
     tier(1) do
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
-      # listen_addresses opened to every interface by the drop-in.
+      # listen_addresses opened to every interface (the running server's value).
       test_local_command('listen_addresses opened to all interfaces',
-                         'grep -E "^listen_addresses" /etc/postgresql/15/main/conf.d/zz_secgen_remote.conf', "'*'")
+                         "runuser -u postgres -- psql -p #{pg_port} -tAc 'SHOW listen_addresses'", '*')
       # The remote superuser account exists and is a superuser.
       test_local_command('remote superuser role present',
                          "#{psql_super} \"SELECT rolsuper FROM pg_roles WHERE rolname='#{username}'\"", 't')
@@ -37,19 +38,19 @@ class PostgresHashdumpTest < PostProvisionTest
     end
 
     tier(2) do
-      test_service_up(port: 5432)
+      test_service_up(port: pg_port)
       # The cluster is actually bound to every interface, not just loopback.
       test_local_command('server listening on all interfaces',
-                         "ss -ltn 2>/dev/null | grep -E '(0\\.0\\.0\\.0|\\*):5432\\s'", ':5432')
+                         "ss -ltn 2>/dev/null | grep -E '(0\\.0\\.0\\.0|\\*):#{pg_port}\\s'", ":#{pg_port}")
       # The weak credentials are accepted over a TCP connection (not just the local
       # socket) and the account really is a superuser (can read pg_shadow).
-      tcp = "PGPASSWORD=#{p} psql -h 127.0.0.1 -p 5432 -U #{u} -d template1 -tA"
+      tcp = "PGPASSWORD=#{p} psql -h 127.0.0.1 -p #{pg_port} -U #{u} -d template1 -tA"
       test_local_command('remote superuser authenticates over TCP',
                          "#{tcp} -c 'SELECT current_user' 2>/dev/null", username)
       test_local_command('account can read pg_shadow (superuser)',
                          "#{tcp} -c 'SELECT count(*) > 0 FROM pg_shadow' 2>/dev/null", 't')
       # A wrong password must be refused.
-      bad = "PGPASSWORD=wrong-#{p} psql -h 127.0.0.1 -p 5432 -U #{u} -d template1 -tA -c 'SELECT 1' >/dev/null 2>&1; echo \"rc=$?\""
+      bad = "PGPASSWORD=wrong-#{p} psql -h 127.0.0.1 -p #{pg_port} -U #{u} -d template1 -tA -c 'SELECT 1' >/dev/null 2>&1; echo \"rc=$?\""
       test_local_command('wrong password is refused', bad, 'rc=2')
     end
 
@@ -71,7 +72,7 @@ class PostgresHashdumpTest < PostProvisionTest
       if out =~ /md5[0-9a-f]{32}/ && out.include?(username)
         pass_check('postgres_hashdump returns password hashes',
                    "postgres_hashdump on #{aux[:attacker]} dumped an md5 password hash and the role " \
-                   "'#{username}' from #{aux[:rhost]}:5432 using the weak superuser credentials",
+                   "'#{username}' from #{aux[:rhost]}:#{pg_port} using the weak superuser credentials",
                    tier: 3)
       else
         fail_check('postgres_hashdump returns password hashes',
