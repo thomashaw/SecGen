@@ -6,21 +6,31 @@
   <name>etcd key-value store</name>
   <author>Thomas Shaw</author>
   <module_license>MIT</module_license>
-  <description>A standard, non-vulnerable single-node etcd server and etcdctl client from the Debian repositories. By default it listens on the loopback interface only. Other modules build on it to seed keys and change how it is exposed.</description>
+  <description>A standard, non-vulnerable single-node etcd server and etcdctl client from the Debian repositories. By default it listens on the loopback interface only. Vulnerability modules require it with requires_with_params: listen_address and enable_v2 are shared inputs they append to, and the most permissive value wins (any 0.0.0.0 exposes it, any true turns on the v2 API). They seed keys through the API rather than editing /etc/default/etcd.</description>
 
   <type>kv_store</type>
   <platform>linux</platform>
 
   <read_fact>port</read_fact>
   <read_fact>listen_address</read_fact>
+  <read_fact>enable_v2</read_fact>
 
   <default_input into="port">
     <value>2379</value>
   </default_input>
 
-  <!-- Address for the client URL: 127.0.0.1 (loopback only) or 0.0.0.0 (all interfaces) -->
+  <!-- Shared. Address for the client URL: 127.0.0.1 (loopback only) or
+       0.0.0.0 (all interfaces). etcd takes one, so 0.0.0.0 anywhere in the
+       list wins, otherwise the first entry is used. -->
   <default_input into="listen_address">
     <value>127.0.0.1</value>
+  </default_input>
+
+  <!-- Shared. 'true' anywhere in the list turns on the v2 API (off by default
+       in etcd 3.4). Metasploit's etcd scanner reads only /v2/keys, and the v2
+       and v3 key stores are separate. -->
+  <default_input into="enable_v2">
+    <value>false</value>
   </default_input>
 
   <!--optional details-->
