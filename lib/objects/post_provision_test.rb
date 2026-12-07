@@ -515,6 +515,25 @@ class PostProvisionTest
     [attacker, attacker_ip, rhost]
   end
 
+  # Run an msfconsole command line on the attacker. On its first start msfconsole
+  # writes its module metadata cache (~/.msf4/store); when tests on two targets
+  # share one attacker, a second msfconsole starting at the same moment can read
+  # the half-written cache and die with JSON::ParserError in load_combined_cache
+  # before running anything. Retry that crash only; any other result is returned
+  # as is.
+  def run_msfconsole(attacker, cmd, timeout:, attempts: 3)
+    result = nil
+    attempts.times do |i|
+      result = run_on_system(attacker, cmd, timeout: timeout)
+      out = "#{result[:stdout]}\n#{result[:stderr]}"
+      break unless out.include?('load_combined_cache') && out.include?('JSON::ParserError')
+      break if i == attempts - 1
+      puts "  msfconsole crashed reading its metadata cache on #{attacker}; retrying"
+      sleep(15 + rand(15))
+    end
+    result
+  end
+
   # --- Run any MSF module on the attacker VM (tier 3) ---------------------
   # Drive a Metasploit module (auxiliary, scanner, gather — anything that is
   # not an RCE exploit needing a payload) on the attacker VM against this
@@ -549,7 +568,7 @@ class PostProvisionTest
 
     msf = "export HOME=/root TERM=dumb; msfconsole -q -x \"use #{msf_module}; " \
           "#{set_lines} run; exit -y\""
-    result = run_on_system(attacker_name, msf, timeout: timeout)
+    result = run_msfconsole(attacker_name, msf, timeout: timeout)
     msf_out = "#{result[:stdout]}\n#{result[:stderr]}"
     evidence_key = "msf_output_#{msf_module.split('/').last}"
     add_evidence(evidence_key, "echo #{Shellwords.escape(msf_out[-4000..-1] || msf_out)}")
@@ -614,7 +633,7 @@ class PostProvisionTest
     # msfconsole's rb-readline aborts on startup without it.
     msf = "export HOME=/root TERM=dumb; msfconsole -q -x \"use #{msf_module}; " \
           "#{set_lines} run; sleep 8; exit -y\""
-    result = run_on_system(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
+    result = run_msfconsole(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
     msf_out = "#{result[:stdout]}\n#{result[:stderr]}"
     add_evidence('msf_output', "echo #{Shellwords.escape(msf_out[-4000..-1] || msf_out)}")
 
@@ -699,7 +718,7 @@ class PostProvisionTest
           "\"use auxiliary/scanner/ssh/ssh_login; #{login_lines} run; sessions -l; " \
           "use #{msf_module}; #{exp_lines} exploit -j -z; sleep #{plant_wait}; " \
           "sessions -l; jobs; exit -y\""
-    result = run_on_system(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
+    result = run_msfconsole(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
     msf_out = "#{result[:stdout]}\n#{result[:stderr]}"
     add_evidence('msf_output', "echo #{Shellwords.escape(msf_out[-6000..-1] || msf_out)}")
 
@@ -804,7 +823,7 @@ class PostProvisionTest
     msf = "export HOME=/root TERM=dumb; msfconsole -q -x \"use #{msf_module}; " \
           "#{set_lines} run -z; sleep #{session_wait}; sessions -l; " \
           "sessions -c #{msf_set_value(verify)}; exit -y\""
-    result = run_on_system(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
+    result = run_msfconsole(attacker, msf, timeout: (ENV['SECGEN_MSF_TIMEOUT'] || 600).to_i)
     msf_out = "#{result[:stdout]}\n#{result[:stderr]}"
     add_evidence('msf_output', "echo #{Shellwords.escape(msf_out[-6000..-1] || msf_out)}")
 
