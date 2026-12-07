@@ -39,7 +39,7 @@ class tftp_writable_cron_hook::config {
     owner   => 'tftp',
     group   => 'tftp',
     mode    => '0644',
-    content => "Network team file drop\n\nFirmware images and update scripts are staged in ${upload_subdir}/.\nThe maintenance job checks that folder every minute. If it finds ${hook_name}\nit applies it and clears the folder.\n",
+    content => "Network team file drop\n\nFirmware images and update scripts are staged in ${upload_subdir}/.\nThe maintenance job checks that folder every minute. If it finds ${hook_name}\nit applies it and then deletes it.\n",
     require => File[$hook_dir],
   }
 
