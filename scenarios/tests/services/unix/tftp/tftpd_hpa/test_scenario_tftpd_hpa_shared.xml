@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<scenario xmlns="http://www.github/cliffe/SecGen/scenario"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://www.github/cliffe/SecGen/scenario">
+
+  <name>Test: tftpd_hpa (shared inputs, as stacked vulnerabilities set them)</name>
+  <author>SecGen Pipeline</author>
+  <description>Each shared input holds several entries, as when more than one vulnerability appends to it: address 127.0.0.1:69 and 0.0.0.0:69 (exposed wins), allow_create false and true (true wins), secure true and false (false wins) and extra_directories /etc. The server runs without --secure, serves the test file by absolute path to the attacker VM, serves /etc/hostname from the extra directory and accepts uploads.</description>
+
+  <type>test</type>
+
+  <system>
+    <system_name>tftpd_hpa_target</system_name>
+    <base platform="linux" distro="Debian 12" type="desktop"/>
+    <input into_datastore="IP_addresses">
+      <network_ip system="tftpd_hpa_target"/>
+      <network_ip system="attacker"/>
+    </input>
+    <service module_path=".*/tftpd_hpa">
+      <input into="address"><value>127.0.0.1:69</value><value>0.0.0.0:69</value></input>
+      <input into="allow_create"><value>false</value><value>true</value></input>
+      <input into="secure"><value>true</value><value>false</value></input>
+      <input into="extra_directories"><value>/etc</value></input>
+    </service>
+
+    <network type="private_network"/>
+
+    <input into_datastore="spoiler_admin_pass">
+      <generator type="strong_password_generator"/>
+    </input>
+    <build type="cleanup">
+      <input into="root_password">
+        <datastore>spoiler_admin_pass</datastore>
+      </input>
+    </build>
+  </system>
+
+  <system>
+    <system_name>attacker</system_name>
+    <base distro="Kali" name="MSF"/>
+    <network type="private_network"/>
+    <input into_datastore="spoiler_admin_pass_attacker">
+      <generator type="strong_password_generator"/>
+    </input>
+    <build type="cleanup">
+      <input into="root_password">
+        <datastore>spoiler_admin_pass_attacker</datastore>
+      </input>
+    </build>
+  </system>
+</scenario>
