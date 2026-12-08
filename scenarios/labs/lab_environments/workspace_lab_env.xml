@@ -55,9 +55,6 @@
       <input into="accounts">
         <datastore>accounts</datastore>
       </input>
-      <input into="strings_to_leak">
-        <value></value>
-      </input>
     </utility>
 
     <utility module_path=".*/kde_minimal">
@@ -111,9 +108,6 @@
     <utility module_path=".*/parameterised_accounts">
       <input into="accounts">
         <datastore>accounts</datastore>
-      </input>
-      <input into="strings_to_leak">
-        <value></value>
       </input>
     </utility>
 
