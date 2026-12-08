@@ -243,7 +243,7 @@
     </utility>
 
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>hackerbot</value>
       </input>
       <input into="IP_addresses">

@@ -120,7 +120,7 @@ Throughout the lab, you will engage with various vulnerable environments, includ
         </build>
 
         <utility module_path=".*/hosts_legacy">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>
@@ -171,7 +171,7 @@ Throughout the lab, you will engage with various vulnerable environments, includ
         </utility>
 
         <utility module_path=".*/hosts">
-            <input into="hosts">
+            <input into="hostnames">
                 <value>webserver</value>
                 <value>kali</value>
             </input>
