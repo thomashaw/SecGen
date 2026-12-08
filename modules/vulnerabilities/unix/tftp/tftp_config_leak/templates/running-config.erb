@@ -1,0 +1,46 @@
+!
+! Last configuration change at 09:14:07 UTC Mon Mar 4 2024 by <%= @username %>
+!
+version 15.2
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+!
+hostname edge-rtr-01
+!
+boot-start-marker
+boot-end-marker
+!
+enable secret 5 <%= @password.crypt('$1$secgen$') %>
+!
+username <%= @username %> privilege 15 password 0 <%= @password %>
+!
+no aaa new-model
+ip cef
+!
+interface GigabitEthernet0/0
+ description LAN uplink
+ ip address dhcp
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/1
+ no ip address
+ shutdown
+!
+ip http server
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0
+!
+banner motd ^C
+<% @strings_to_leak.each do |s| -%>
+<%= s %>
+<% end -%>
+^C
+!
+line con 0
+ login local
+line vty 0 4
+ login local
+ transport input ssh telnet
+!
+end
