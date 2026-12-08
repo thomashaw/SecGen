@@ -11,8 +11,9 @@ class TftpdHpaTest < PostProvisionTest
   # Inputs: address (checked in the defaults file, on the wire and from another
   # host), directory (defaults file, ownership, where the fetched file lives),
   # allow_create (--create present or absent, and an upload accepted or refused),
-  # secure (--secure present or absent, and whether a path outside the directory
-  # is served) and extra_directories (served only without --secure).
+  # secure (--secure present or absent, whether a path outside the directory
+  # is served, and without it the remap rule that keeps bare names working)
+  # and extra_directories (served only without --secure).
   # address, allow_create, secure and extra_directories are shared lists that
   # vulnerabilities append to; the effective value is worked out here the same
   # way config.pp does (most permissive wins).
@@ -35,10 +36,11 @@ class TftpdHpaTest < PostProvisionTest
     nonce = "secgen_tftp_#{Time.now.to_i}_#{rand(100000)}"
     body = "tftp-#{nonce}"
     test_file = File.join(directory.to_s, nonce)
-    # Without --secure clients name files by absolute path. The URLs below put
-    # one slash after the port and curl drops it, so the absolute path (which
-    # starts with its own slash) reaches the server as is.
-    remote_name = ->(name) { secure ? name : File.join(directory.to_s, name) }
+    # Clients ask for bare names in both modes: without --secure the remap rule
+    # puts them under the directory. Without --secure an absolute path works
+    # too. The URLs put one slash after the port and curl drops it, so an
+    # absolute path (which starts with its own slash) reaches the server as is.
+    map_file = '/etc/tftpd-hpa.remap'
 
     tier(1) do
       test_local_command('tftpd-hpa installed', 'dpkg -l tftpd-hpa | grep -E "^ii"', 'tftpd-hpa')
@@ -54,6 +56,13 @@ class TftpdHpaTest < PostProvisionTest
       test_local_command("--secure #{secure ? 'present' : 'absent'}", secure_cmd, secure ? '1' : '0')
       create_cmd = 'grep -E "^TFTP_OPTIONS=" /etc/default/tftpd-hpa | grep -c -- "--create"; true'
       test_local_command("--create #{allow_create ? 'present' : 'absent'}", create_cmd, allow_create ? '1' : '0')
+      map_cmd = "grep -E '^TFTP_OPTIONS=' /etc/default/tftpd-hpa | grep -c -- '--map-file #{map_file}'; true"
+      test_local_command("--map-file #{secure ? 'absent' : 'present'}", map_cmd, secure ? '0' : '1')
+      if secure
+        test_local_command('no remap file with --secure', "test -e #{map_file} && echo present || echo absent", 'absent')
+      elsif directory
+        test_local_command('remap rule maps relative names into the directory', "grep -v '^#' #{map_file}", "r ^[^/] #{directory}/\\0")
+      end
     end
 
     tier(2) do
@@ -63,8 +72,12 @@ class TftpdHpaTest < PostProvisionTest
 
       if directory
         run_command("printf %s #{Shellwords.escape(body)} > #{Shellwords.escape(test_file)} && chown tftp:tftp #{Shellwords.escape(test_file)} && chmod 644 #{Shellwords.escape(test_file)}")
-        test_local_command('file in the directory is served over TFTP',
-                           "curl -sS --max-time 15 tftp://#{local_host}:#{port}/#{remote_name.call(nonce)}", body, tier: 2)
+        test_local_command('file in the directory is served over TFTP by bare name',
+                           "curl -sS --max-time 15 tftp://#{local_host}:#{port}/#{nonce}", body, tier: 2)
+        unless secure
+          test_local_command('file in the directory is served by absolute path',
+                             "curl -sS --max-time 15 tftp://#{local_host}:#{port}/#{File.join(directory, nonce)}", body, tier: 2)
+        end
 
         # /etc/hostname is outside the directory. With --secure the chroot hides
         # it; without, it is served only if an extra directory covers it.
@@ -80,7 +93,7 @@ class TftpdHpaTest < PostProvisionTest
 
         # allow_create: an upload of a new file is accepted only with --create
         up = "#{nonce}_up"
-        run_command("printf up > /tmp/#{up}; curl -sS --max-time 15 -T /tmp/#{up} tftp://#{local_host}:#{port}/#{remote_name.call(up)} >/dev/null 2>&1; rm -f /tmp/#{up}")
+        run_command("printf up > /tmp/#{up}; curl -sS --max-time 15 -T /tmp/#{up} tftp://#{local_host}:#{port}/#{up} >/dev/null 2>&1; rm -f /tmp/#{up}")
         landed = run_command("test -f #{Shellwords.escape(File.join(directory, up))} && echo present || echo absent")[:stdout].to_s
         run_command("rm -f #{Shellwords.escape(File.join(directory, up))}")
         if allow_create == landed.include?('present')
@@ -95,7 +108,7 @@ class TftpdHpaTest < PostProvisionTest
       label = exposed ? 'attacker fetches the file over TFTP' : 'TFTP is not reachable from another host'
       if directory && (resolved = resolve_attacker(label, nil, nil, 2))
         attacker, _attacker_ip, rhost = resolved
-        res = run_on_system(attacker, "curl -sS --max-time 15 tftp://#{rhost}:#{port}/#{remote_name.call(nonce)} 2>&1; echo \"rc=$?\"")
+        res = run_on_system(attacker, "curl -sS --max-time 15 tftp://#{rhost}:#{port}/#{nonce} 2>&1; echo \"rc=$?\"")
         out = res[:stdout].to_s
         fetched = out.include?(body)
         if exposed == fetched

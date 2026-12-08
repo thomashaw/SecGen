@@ -6,7 +6,7 @@
   <name>TFTP server (tftpd-hpa)</name>
   <author>SecGen Pipeline</author>
   <module_license>MIT</module_license>
-  <description>A standard, non-vulnerable tftpd-hpa TFTP server from the Debian repositories. It always runs with --secure (clients are confined to the TFTP directory) and, by default, listens on loopback only and refuses uploads. Vulnerability modules require it with requires_with_params and add files to the directory with a file of their own; they never rewrite /etc/default/tftpd-hpa. address, allow_create, secure and extra_directories are shared inputs that vulnerabilities append to, and the most permissive value wins; directory is owned by one module.</description>
+  <description>A standard, non-vulnerable tftpd-hpa TFTP server from the Debian repositories. By default it runs with --secure (clients are confined to the TFTP directory), listens on loopback only and refuses uploads. Without --secure it adds a remap rule that puts relative file names under the TFTP directory, so clients can use the same bare names (router-confg) either way, and absolute paths as well. Vulnerability modules require it with requires_with_params and add files to the directory with a file of their own; they never rewrite /etc/default/tftpd-hpa. address, allow_create, secure and extra_directories are shared inputs that vulnerabilities append to, and the most permissive value wins; directory is owned by one module.</description>
 
   <type>tftp</type>
   <platform>linux</platform>
@@ -35,8 +35,10 @@
   </default_input>
 
   <!-- Shared. 'false' anywhere in the list drops secure (the chroot into
-       directory). Without it clients request absolute paths, and access is
-       limited to names under directory and extra_directories. -->
+       directory). Without it clients may also request absolute paths, access is
+       limited to names under directory and extra_directories, and a remap
+       rule (/etc/tftpd-hpa.remap) puts relative names under directory, so
+       bare names work in both modes. -->
   <default_input into="secure">
     <value>true</value>
   </default_input>
