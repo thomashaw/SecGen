@@ -66,27 +66,38 @@ class EtcdUnauthSecretsTest < PostProvisionTest
       end
     end
 
-    # Tier 3: prove the misconfiguration with the stock MSF auxiliary module.
-    # run_msf_module runs it from the attacker VM (RHOSTS set automatically) and
-    # returns :msf_output. The assertion below is a generic success heuristic (an
-    # MSF "[+]" finding line). TODO t3-worker: tighten it to a module-specific
-    # token from the msf_output_open_key_scanner evidence, and add any options the module
-    # needs (credentials, RPORT) from the module's json_inputs.
+    # Tier 3: the stock MSF scanner, run from the attacker VM against the etcd
+    # service's port, must dump this deployment's secrets. On a finding it prints
+    # the target (host:port) and the whole key tree, re-encoded as pretty JSON, so
+    # each seeded key must appear with its seeded value next to it. Values are
+    # compared JSON-encoded, as the scanner prints them.
     tier(3) do
+      name = 'open_key_scanner dumps the seeded secrets'
       aux = run_msf_module('auxiliary/scanner/etcd/open_key_scanner',
-                           options: {},
-                           label: 'etcd_unauth_secrets')
+                           options: { 'RPORT' => svc_port },
+                           label: name)
       next unless aux
 
-      out = aux[:msf_output].to_s
-      if out.include?('[+]')
-        pass_check('etcd_unauth_secrets proves the misconfiguration',
-                   "auxiliary/scanner/etcd/open_key_scanner on #{aux[:attacker]} reported a finding against #{aux[:rhost]}",
-                   tier: 3)
+      out = aux[:msf_output].to_s.gsub(/\e\[[0-9;?]*[A-Za-z]/, '')
+      expected = {}
+      expected['db/password'] = password if password
+      expected['db/username'] = username if username
+      strings.each_with_index { |s, i| expected[i.zero? ? 'flag' : "flag_#{i + 1}"] = s }
+
+      missing = []
+      missing << "finding line for #{aux[:rhost]}:#{svc_port}" unless
+        out.lines.any? { |l| l.include?('[+]') && l.include?("#{aux[:rhost]}:#{svc_port}") }
+      expected.each do |key, value|
+        pair = /"key":\s*#{Regexp.escape(JSON.generate("/apps/#{app}/#{key}"))},\s*"value":\s*#{Regexp.escape(JSON.generate(value))}/
+        missing << "/apps/#{app}/#{key} with its seeded value" unless out =~ pair
+      end
+
+      if expected.empty?
+        fail_check(name, 'no seeded secrets in json_inputs to look for', tier: 3)
+      elsif missing.empty?
+        pass_check(name, "from #{aux[:attacker]}: #{expected.size} seeded keys and values reported for #{aux[:rhost]}:#{svc_port}", tier: 3)
       else
-        fail_check('etcd_unauth_secrets proves the misconfiguration',
-                   'No MSF "[+]" success line in the auxiliary output; see msf_output evidence.',
-                   tier: 3)
+        fail_check(name, "scanner output lacks: #{missing.join('; ')}. See the msf_output evidence.", tier: 3)
       end
     end
   end
