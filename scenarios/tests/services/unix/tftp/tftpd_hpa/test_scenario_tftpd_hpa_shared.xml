@@ -5,7 +5,7 @@
 
   <name>Test: tftpd_hpa (shared inputs, as stacked vulnerabilities set them)</name>
   <author>SecGen Pipeline</author>
-  <description>Each shared input holds several entries, as when more than one vulnerability appends to it: address 127.0.0.1:69 and 0.0.0.0:69 (exposed wins), allow_create false and true (true wins), secure true and false (false wins) and extra_directories /etc. The server runs without --secure, serves the test file by absolute path to the attacker VM, serves /etc/hostname from the extra directory and accepts uploads.</description>
+  <description>Each shared input holds several entries, as when more than one vulnerability appends to it: address 127.0.0.1:69 and 0.0.0.0:69 (exposed wins), allow_create false and true (true wins), secure true and false (false wins) and extra_directories /etc. The server runs without --secure, serves the test file by bare name (through the remap rule) and by absolute path, serves it to the attacker VM, serves /etc/hostname from the extra directory and accepts uploads.</description>
 
   <type>test</type>
 
