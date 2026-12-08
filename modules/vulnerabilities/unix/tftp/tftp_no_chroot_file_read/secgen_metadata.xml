@@ -1,0 +1,105 @@
+<?xml version="1.0"?>
+
+<vulnerability xmlns="http://www.github/cliffe/SecGen/vulnerability"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="http://www.github/cliffe/SecGen/vulnerability">
+  <name>TFTP without --secure serves files outside its root</name>
+  <author>SecGen Pipeline</author>
+  <module_license>MIT</module_license>
+  <description>A tftpd-hpa server that runs without --secure, so it does not confine clients to its TFTP
+    directory and also takes absolute paths. The TFTP directory holds a note, at a file name from the stock TFTP brute-force wordlists (chosen by the
+    tftp_default_file generator), that names the absolute path of a
+    backup agent configuration file under the application directory. That file is world-readable and holds a
+    username and password, so anyone who can reach UDP port 69 can find and read the note by its
+    bare name, then fetch the configuration file by its absolute path. Files that are not world-readable (such as /etc/shadow) stay out
+    of reach, because tftpd-hpa serves only o+r files.</description>
+
+  <type>tftp</type>
+  <privilege>info_leak</privilege>
+  <access>remote</access>
+  <platform>linux</platform>
+  <difficulty>low</difficulty>
+
+  <read_fact>app_directory</read_fact>
+  <read_fact>username</read_fact>
+  <read_fact>password</read_fact>
+  <read_fact>strings_to_leak</read_fact>
+  <read_fact>directory</read_fact>
+  <read_fact>hint_filename</read_fact>
+
+  <!-- The application whose configuration is exposed. Must be an absolute path.
+       It is added to the tftpd_hpa service's extra_directories, so the server
+       will serve files under it. -->
+  <default_input into="app_directory">
+    <value>/opt/netbackup</value>
+  </default_input>
+
+  <default_input into="username">
+    <generator type="username_generator"/>
+  </default_input>
+
+  <!-- Deliberately weak, overridden from a datastore in a scenario. -->
+  <default_input into="password">
+    <generator type="weak_password_generator"/>
+  </default_input>
+
+  <default_input into="strings_to_leak">
+    <generator type="message_generator"/>
+  </default_input>
+
+  <!-- The TFTP directory the hint file is written to. Must equal the
+       tftpd_hpa service's own directory (its default is /srv/tftp); the
+       secgen_test checks that they match. -->
+  <default_input into="directory">
+    <value>/srv/tftp</value>
+  </default_input>
+
+  <!-- Name of the note in the TFTP directory. TFTP cannot list files, so it must be
+       a name the stock wordlists (Metasploit tftpbrute, nmap tftp-enum) try; the
+       test checks it is in Metasploit's list. A plain file name. -->
+  <default_input into="hint_filename">
+    <generator type="tftp_filename_generator"/>
+  </default_input>
+
+  <!--optional details-->
+  <reference>https://manpages.debian.org/bookworm/tftpd-hpa/in.tftpd.8.en.html</reference>
+  <reference>https://www.rfc-editor.org/rfc/rfc1350</reference>
+  <reference>https://www.rapid7.com/db/modules/auxiliary/admin/tftp/tftp_transfer_util</reference>
+  <!-- No <software_name>: this module installs no software of its own, it
+       misconfigures the tftpd-hpa server provided by the required service module
+       (the resolver matches software_name as an unanchored regexp, so declaring
+       "tftpd-hpa" would make this module satisfy its own <requires>). -->
+
+  <!--optional hints-->
+  <hint>A TFTP server that does not confine clients to its directory. It cannot list files, so try common device file names.</hint>
+  <solution>Run tftpd-hpa with --secure, so clients are confined to the TFTP directory, and keep credentials out of world-readable files</solution>
+
+  <!-- The service owns /etc/default/tftpd-hpa. This module sets its shared
+       inputs: expose the server on every interface, turn off the secure option, and serve
+       the application directory. All three append, so other vulnerabilities on
+       the same server combine with this one. -->
+  <requires_with_params>
+    <service module_path=".*/tftpd_hpa">
+      <input into="address" append="true">
+        <value>0.0.0.0:69</value>
+      </input>
+      <input into="secure" append="true">
+        <value>false</value>
+      </input>
+      <input into="extra_directories" append="true">
+        <input_fact>app_directory</input_fact>
+      </input>
+    </service>
+  </requires_with_params>
+
+  <CyBOK KA="OSV" topic="Operating System Hardening">
+    <keyword>ACCESS CONTROLS</keyword>
+  </CyBOK>
+  <CyBOK KA="NS" topic="Network Security Applications">
+    <keyword>NETWORK SECURITY TOOLS</keyword>
+  </CyBOK>
+  <CyBOK KA="SOIM" topic="PENETRATION TESTING">
+    <keyword>PENETRATION TESTING - ACTIVE PENETRATION</keyword>
+  </CyBOK>
+
+</vulnerability>
