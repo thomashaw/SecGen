@@ -76,13 +76,19 @@ class TftpWritableCronHookTest < PostProvisionTest
       host, = address.to_s.split(':', 2)
       local_host = (host.to_s.empty? || host == '0.0.0.0') ? '127.0.0.1' : host
       nonce = "secgen_up_#{Time.now.to_i}_#{rand(100000)}"
-      # Without --secure clients name files by absolute path (curl drops the first slash)
-      remote = secure ? "#{subdir}/#{nonce}" : "/#{hook_dir}/#{nonce}"
-      landed = File.join(hook_dir, nonce)
-      run_command("printf up > /tmp/#{nonce}; curl -sS --max-time 15 -T /tmp/#{nonce} tftp://#{local_host}:#{port}/#{remote} >/dev/null 2>&1; rm -f /tmp/#{nonce}")
-      test_local_command('an upload of a new file lands in the upload subdirectory',
-                         "test -f #{Shellwords.escape(landed)} && stat -c %U #{Shellwords.escape(landed)}", 'tftp', tier: 2)
-      run_command("rm -f #{Shellwords.escape(landed)}")
+      # Clients use the relative name in both modes: without --secure (another
+      # vulnerability may turn it off) tftpd_hpa remaps relative names into its
+      # directory, and then an absolute path works as well.
+      remotes = { 'relative' => "#{subdir}/#{nonce}" }
+      # one slash after the port: curl drops it, so the absolute path arrives as is
+      remotes['absolute'] = "#{hook_dir}/#{nonce}_abs" unless secure
+      remotes.each do |kind, remote|
+        landed = File.join(hook_dir, File.basename(remote))
+        run_command("printf up > /tmp/#{nonce}; curl -sS --max-time 15 -T /tmp/#{nonce} tftp://#{local_host}:#{port}/#{remote} >/dev/null 2>&1; rm -f /tmp/#{nonce}")
+        test_local_command("an upload of a new file by #{kind} name lands in the upload subdirectory",
+                           "test -f #{Shellwords.escape(landed)} && stat -c %U #{Shellwords.escape(landed)}", 'tftp', tier: 2)
+        run_command("rm -f #{Shellwords.escape(landed)}")
+      end
     end
 
     # Tier 3: from the attacker VM, check the hint's name is in the stock TFTP wordlist
@@ -117,7 +123,8 @@ class TftpWritableCronHookTest < PostProvisionTest
 
       # 2. Fetch the hint over TFTP and read the folder and script name from it, the
       #    way a student would, rather than from this module's inputs.
-      hint_remote = secure ? hint.to_s : "/#{File.join(directory.to_s, hint.to_s)}"
+      # bare name, as a student would type it (works with or without --secure)
+      hint_remote = hint.to_s
       hint_out = run_on_system(attacker,
                                "curl -sS --max-time 15 \"tftp://#{rhost}:#{port}/#{hint_remote}\" 2>&1",
                                timeout: 60)[:stdout].to_s
@@ -131,16 +138,14 @@ class TftpWritableCronHookTest < PostProvisionTest
         fail_check(hint_check, "hint fetch returned #{hint_out[0, 200].inspect}", tier: 3)
         next
       end
-      hook_dir = File.join(directory.to_s, found_subdir)
 
       nonce      = "secgen_t3_#{Time.now.to_i}_#{rand(100000)}"
       out_name   = "#{nonce}.out"
       target_out = File.join(directory.to_s, out_name)
-      # In secure mode tftpd-hpa chroots to the served directory, so clients name files
-      # relative to it; without --secure curl drops the leading slash of the absolute
-      # path (mirrors the tier-2 upload, which is verified to land in the subdirectory).
-      upload_remote   = secure ? "#{found_subdir}/#{found_hook}" : "/#{hook_dir}/#{found_hook}"
-      download_remote = secure ? out_name : "/#{target_out}"
+      # Relative names, as the hint gives them: with --secure they resolve inside
+      # the chroot, without it tftpd_hpa remaps them into its directory.
+      upload_remote   = "#{found_subdir}/#{found_hook}"
+      download_remote = out_name
 
       hook_script = [
         "id > #{target_out}",
