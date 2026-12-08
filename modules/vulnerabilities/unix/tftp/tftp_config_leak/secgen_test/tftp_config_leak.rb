@@ -92,6 +92,23 @@ class TftpConfigLeakTest < PostProvisionTest
       next unless resolved
       attacker, _attacker_ip, rhost = resolved
 
+      # A student runs the scanner with its stock wordlist, so the configured name
+      # must be in that list (the metadata asks authors to pick one from it).
+      stock_name = 'config_filename is in the stock tftpbrute wordlist'
+      stock = run_on_system(attacker,
+                            "f=/usr/share/metasploit-framework/data/wordlists/tftp.txt; " \
+                            "[ -f \"$f\" ] || f=$(find / -xdev -path '*/data/wordlists/tftp.txt' 2>/dev/null | head -1); " \
+                            "[ -n \"$f\" ] || { echo NO_LIST; exit 0; }; " \
+                            "grep -qxF -- #{Shellwords.escape(filename.to_s)} \"$f\" && echo IN_LIST \"$f\" || echo NOT_IN_LIST \"$f\"")
+      stock_out = stock[:stdout].to_s
+      if stock_out.include?('NOT_IN_LIST')
+        fail_check(stock_name, "#{filename} is not in #{stock_out.split.last}, so the scanner's defaults will not find it", tier: 3)
+      elsif stock_out.include?('IN_LIST')
+        pass_check(stock_name, "#{filename} is in #{stock_out.split.last} on #{attacker}", tier: 3)
+      else
+        fail_check(stock_name, "could not find the stock wordlist on #{attacker} (#{stock_out.strip[0, 200].inspect})", tier: 3)
+      end
+
       decoy = "secgen-absent-#{rand(36**8).to_s(36)}.cfg"
       dict = "/tmp/secgen_tftpbrute_#{rand(36**8).to_s(36)}.txt"
       run_on_system(attacker, "printf '%s\\n%s\\n' #{Shellwords.escape(remote_name.to_s)} #{Shellwords.escape(decoy)} > #{dict}")
