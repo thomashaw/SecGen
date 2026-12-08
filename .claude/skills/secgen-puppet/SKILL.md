@@ -189,7 +189,8 @@ routes and the list-and-append rule for shared settings, is
 
 No new in-place edits of another module's file: `sshd_config` → `sshd_config.d`,
 `/etc/sudoers` → `sudoers.d`, `apache2.conf` → `conf-enabled`, `pg_hba.conf` →
-the postgresql service's appendable rules. A new read_fact on a service
+a list read_fact on the postgresql service (add it first) that each
+vulnerability appends to. A new read_fact on a service
 defaults to what the service renders today, and settings several
 vulnerabilities may need are list read_facts that each one appends to.
 

@@ -90,7 +90,7 @@ For each `<input into="NAME">` on a module, `NAME` should be a `read_fact` that 
 `<requires_with_params>` in its metadata, check the scenario doesn't set a key
 on the service that the module replaces (a clash: the build re-randomises and
 fails), that the service is listed before the vulnerability if the scenario
-configures it (otherwise a second copy of the service is added), and that
+configures it (otherwise the build stops with an error), and that
 values meant for the service but forwarded by the module (`<input_fact>`) are
 given to the module. Appended keys may be set on both.
 

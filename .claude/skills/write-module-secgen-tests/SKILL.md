@@ -219,9 +219,9 @@ service's json_inputs, not the vulnerability's. Read them with
 `get_json_inputs('<service directory>')`:
 
 ```ruby
-pg = get_json_inputs('postgresql')
-port = pg['port']&.first || '5432'
-(pg['hba_rules'] || []).each { |rule| ... }   # every appended rule, not only this module's
+dns = get_json_inputs('bind9')
+allow_transfer = dns['allow_transfer']&.first
+(dns['dns_records'] || []).each { |record| ... }   # every appended record, not only this module's
 ```
 
 Assert the exposure the attack needs from where the attacker is (the port

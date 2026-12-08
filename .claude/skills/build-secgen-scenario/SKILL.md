@@ -172,12 +172,13 @@ let a bruteforce target default to a strong password).
 
 **Inputs a vulnerability sets on its service.** A module with
 `<requires_with_params>` in its metadata sets some of its service's inputs
-itself (a listen address, `allow_transfer`, pg_hba rules). In the scenario:
+itself (bind9's `allow_transfer` and `dns_records`, say). In the scenario:
 
 - List the service **before** the vulnerability when you configure the
   service yourself. Listed after, the vulnerability adds its own copy of the
-  service first and you get a second one (SecGen warns).
-- Don't set a key on the service that the vulnerability **replaces**: that is
+  service first and the build stops with an error that says to move it.
+- Don't set a key on the service that the vulnerability **replaces** (with a
+  `<value>`, `<datastore>`, `<network_ip>` or a nested generator): that is
   a clash, even with the same value, and the build re-randomises until it
   gives up. Keys it **appends** to (`append="true"`) are fine to set too: the
   service gets both.

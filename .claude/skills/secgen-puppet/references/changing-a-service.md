@@ -44,6 +44,8 @@ that used to need it has a route:
 | `smb.conf` | A read_fact on the samba service, or an include directory. The samba service needs that work first. |
 | `/etc/default/<daemon>` (tftpd-hpa, etcd) | A read_fact on the service that owns the file. |
 
+Where the table names a service read_fact that the service doesn't have yet, add it first ("Adding a read_fact to a service").
+
 A vulnerability that edits **its own** application's config during its own
 install (Drupal's `settings.php`, Lucee's port) is ordinary module code and is
 fine. If a new vulnerability finds neither an include directory nor a service
@@ -74,8 +76,11 @@ So split a service's settings into two kinds:
   `true` if any entry is. The default stays the safe value (`127.0.0.1`,
   `false`), so the service on its own is unchanged.
 
+For example, once the postgresql service has a list `listen_addresses`
+read_fact (bind9's `allow_transfer` is a working replace on master):
+
 ```xml
-<!-- postgres_readfile/secgen_metadata.xml -->
+<!-- a postgres vulnerability's secgen_metadata.xml (illustrative) -->
 <requires_with_params>
   <service module_path=".*/postgresql">
     <input into="listen_addresses" append="true"><value>*</value></input>
@@ -84,7 +89,7 @@ So split a service's settings into two kinds:
 ```
 
 ```puppet
-# postgresql/manifests/config.pp: '*' wins over any other address
+# postgresql/manifests/config.pp (illustrative): '*' wins over any other address
 $addresses = $secgen_parameters['listen_addresses']
 $listen_addresses = ('*' in $addresses) ? {
   true    => '*',
@@ -120,7 +125,7 @@ $listen_addresses = ('*' in $addresses) ? {
 
 - The vulnerability's `secgen_test` reads the service's final inputs with
   `get_json_inputs('<service directory>')`, for example
-  `get_json_inputs('postgresql')['port']`, not its own copy.
+  `get_json_inputs('bind9')['allow_transfer']`, not its own copy.
 - A vulnerability test asserts the exposure it relies on (the service answers
   from the attacker VM), not only that a value is in a file.
 
