@@ -69,6 +69,29 @@ class tftpd_hpa::config {
     require => Exec['create tftp directory'],
   }
 
+  # Without --secure, in.tftpd refuses names that are not absolute ("Only
+  # absolute filenames allowed"). This remap rule turns a relative name into
+  # one under the directory (router-confg -> /srv/tftp/router-confg), so
+  # wordlist scans and hints that use bare names work with or without
+  # --secure. Absolute names are left alone, and '..' stays refused.
+  $map_file = '/etc/tftpd-hpa.remap'
+  if $secure {
+    file { $map_file:
+      ensure => absent,
+      before => File['/etc/default/tftpd-hpa'],
+    }
+  } else {
+    file { $map_file:
+      ensure  => file,
+      owner   => 'root',
+      group   => 'root',
+      mode    => '0644',
+      content => "# Managed by SecGen (tftpd_hpa): relative names map into ${directory}\nr ^[^/] ${directory}/\\0\n",
+      before  => File['/etc/default/tftpd-hpa'],
+      notify  => Service['tftpd-hpa'],
+    }
+  }
+
   file { '/etc/default/tftpd-hpa':
     ensure  => file,
     owner   => 'root',
