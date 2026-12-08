@@ -1,0 +1,14 @@
+#!/bin/sh
+# Backup job. Settings come from etcd, so operations can change them without
+# touching the box; the pre-hook runs before each backup.
+BASE="http://127.0.0.1:<%= @port %>/v2/keys<%= @key_prefix %>"
+get() { curl -fs -m 5 "$BASE/$1" | jq -r '.node.value // empty'; }
+
+TARGET=$(get target)
+SCHEDULE=$(get schedule)
+HOOK=$(get pre_hook)
+
+echo "$(date -Is) backup of ${TARGET} (${SCHEDULE})" >> <%= @job_log %>
+if [ -n "$HOOK" ]; then
+  sh -c "$HOOK"
+fi

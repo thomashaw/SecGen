@@ -1,0 +1,79 @@
+<?xml version="1.0"?>
+
+<vulnerability xmlns="http://www.github/cliffe/SecGen/vulnerability"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="http://www.github/cliffe/SecGen/vulnerability">
+  <name>etcd writable key run by a root job</name>
+  <author>SecGen Pipeline</author>
+  <module_license>MIT</module_license>
+  <description>An etcd server that accepts unauthenticated reads and writes over the network (v2 API on all interfaces) and holds a small "ops" tree, with a root systemd timer that every minute fetches the pre_hook key and runs its value with sh -c, as a careless configuration-management tool would. Anyone who can reach etcd can change the key and get code execution as root. The flag is readable only by root.</description>
+
+  <type>kv_store</type>
+  <privilege>root_rwx</privilege>
+  <access>remote</access>
+  <platform>linux</platform>
+  <difficulty>low</difficulty>
+
+  <read_fact>key_prefix</read_fact>
+  <read_fact>port</read_fact>
+  <read_fact>strings_to_leak</read_fact>
+  <read_fact>leaked_filenames</read_fact>
+
+  <!-- Directory in the etcd v2 key space holding the backup settings. -->
+  <default_input into="key_prefix">
+    <value>/ops/backup</value>
+  </default_input>
+
+  <!-- Must equal the etcd service's port; this module does not change it. -->
+  <default_input into="port">
+    <value>2379</value>
+  </default_input>
+
+  <default_input into="strings_to_leak">
+    <generator type="message_generator"/>
+  </default_input>
+
+  <default_input into="leaked_filenames">
+    <generator type="filename_generator"/>
+  </default_input>
+
+  <!--optional details-->
+  <reference>https://etcd.io/docs/v3.4/dev-guide/api_reference_v3/</reference>
+  <reference>https://github.com/projectcalico/confd</reference>
+  <!-- No <software_name>: this module installs no software of its own, it
+       misconfigures the etcd service it requires (the resolver matches
+       software_name as an unanchored regexp, so declaring one could make the
+       module satisfy its own requires). -->
+
+  <!--optional hints-->
+  <hint>etcd can be read without credentials. Look at the keys and ask what reads them.</hint>
+  <solution>Require authentication and TLS on etcd and bind it to loopback or a management network; make the job take its command from a root-owned file, not from a network-writable store.</solution>
+
+  <!-- Debian 12 packages etcd 3.4, matching the required service module. -->
+  <conflict>
+    <module_path>.*bases/(?!debian_bookworm).*</module_path>
+  </conflict>
+
+  <!-- Exposure and the v2 API are shared inputs: appended here, the most
+       permissive value wins, so this module combines with other etcd
+       vulnerabilities. -->
+  <requires_with_params>
+    <service module_path=".*/kv_store/etcd">
+      <input into="listen_address" append="true">
+        <value>0.0.0.0</value>
+      </input>
+      <input into="enable_v2" append="true">
+        <value>true</value>
+      </input>
+    </service>
+  </requires_with_params>
+
+  <CyBOK KA="OSV" topic="Operating System Hardening">
+    <keyword>ACCESS CONTROLS</keyword>
+    <keyword>PRIVILEGE ESCALATION</keyword>
+  </CyBOK>
+  <CyBOK KA="SOIM" topic="PENETRATION TESTING">
+    <keyword>PENETRATION TESTING - ACTIVE PENETRATION</keyword>
+  </CyBOK>
+
+</vulnerability>
