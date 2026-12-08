@@ -3,4 +3,4 @@
 TFTP_USERNAME="tftp"
 TFTP_DIRECTORY="<%= @directories.join(' ') %>"
 TFTP_ADDRESS="<%= @address %>"
-TFTP_OPTIONS="<%= [(@secure ? '--secure' : nil), (@allow_create ? '--create' : nil)].compact.join(' ') %>"
+TFTP_OPTIONS="<%= [(@secure ? '--secure' : "--map-file #{@map_file}"), (@allow_create ? '--create' : nil)].compact.join(' ') %>"
