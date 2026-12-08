@@ -29,7 +29,10 @@ class TftpConfigLeakTest < PostProvisionTest
     secure    = (svc['secure'] || []).none? { |v| v.to_s.downcase == 'false' }
     port      = (exposed_addr.to_s.split(':', 2)[1] || '69').to_i
     path      = File.join(directory.to_s, filename.to_s)
-    remote_name = secure ? filename : File.join(directory.to_s, filename.to_s)
+    # Students ask for the bare name. That works with or without --secure (another
+    # vulnerability may turn it off): tftpd_hpa then remaps relative names into
+    # its directory. Without --secure the absolute path is served as well.
+    remote_name = filename.to_s
 
     tier(1) do
       if exposed_addr
@@ -65,6 +68,14 @@ class TftpConfigLeakTest < PostProvisionTest
         pass_check('config file is served over TFTP', "#{leak_out.bytesize} bytes returned", tier: 2)
       else
         fail_check('config file is served over TFTP', leak_out[0, 300], tier: 2)
+      end
+      unless secure
+        abs_out = run_command("curl -sS --max-time 15 tftp://127.0.0.1:#{port}/#{path} 2>&1")[:stdout].to_s
+        if abs_out.include?("username #{username} privilege 15 password 0 #{password}")
+          pass_check('config file is served by absolute path (no --secure)', "#{abs_out.bytesize} bytes returned", tier: 2)
+        else
+          fail_check('config file is served by absolute path (no --secure)', abs_out[0, 300], tier: 2)
+        end
       end
 
       # from the attacker VM, when the scenario has one
