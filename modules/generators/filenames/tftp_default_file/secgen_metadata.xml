@@ -6,7 +6,7 @@
   <name>TFTP Default Filename Generator</name>
   <author>Thomas Shaw</author>
   <module_license>MIT</module_license>
-  <description>Picks a file name that network devices commonly fetch over TFTP (phone and router configs, boot files, firmware), so a file served at that name can be found with the stock TFTP brute-force wordlists (Metasploit's scanner/tftp/tftpbrute, nmap's tftp-enum). The default wordlist, lib/resources/wordlists/tftp_default_files, is a copy of Metasploit's data/wordlists/tftp.txt (BSD-3-Clause, Rapid7). Names in a subdirectory (such as pxelinux.cfg/default) are skipped, so the result is always a plain file name.</description>
+  <description>Picks a file name that network devices commonly fetch over TFTP (phone, router and switch configs), so a text file served at that name can be found with the stock TFTP brute-force wordlists. The default wordlist, lib/resources/wordlists/tftp_default_files, holds the 108 names that are in both Metasploit's data/wordlists/tftp.txt (scanner/tftp/tftpbrute; BSD-3-Clause, Rapid7) and nmap's nselib/data/tftplist.txt (tftp-enum; nmap 7.80) and look like text configuration files (.cfg, .txt, .ini, .xml, .cnf, .scr, .dat, *-confg, *-config). Firmware images, binaries and names in a subdirectory are left out. Names in a subdirectory are also skipped in any other wordlist given, so the result is always a plain file name.</description>
 
   <type>tftp_filename_generator</type>
   <type>local_calculation</type>
@@ -14,6 +14,7 @@
   <platform>windows</platform>
 
   <reference>https://github.com/rapid7/metasploit-framework/blob/master/data/wordlists/tftp.txt</reference>
+  <reference>https://github.com/nmap/nmap/blob/master/nselib/data/tftplist.txt</reference>
 
   <read_fact>wordlist</read_fact>
 
