@@ -80,27 +80,41 @@ class TftpConfigLeakTest < PostProvisionTest
       end
     end
 
-    # Tier 3: prove the misconfiguration with the stock MSF auxiliary module.
-    # run_msf_module runs it from the attacker VM (RHOSTS set automatically) and
-    # returns :msf_output. The assertion below is a generic success heuristic (an
-    # MSF "[+]" finding line). TODO t3-worker: tighten it to a module-specific
-    # token from the msf_output_tftpbrute evidence, and add any options the module
-    # needs (credentials, RPORT) from the module's json_inputs.
+    # Tier 3: the stock MSF scanner, run from the attacker VM, must find this
+    # deployment's config file on the target. The scanner reports only file names
+    # (never content), so the check is that it names the configured file and the
+    # target host, and does not name a decoy that does not exist. It is given its
+    # own dictionary (the configured name plus the decoy) so the check holds for
+    # any config_filename, not only names in Metasploit's stock wordlist.
     tier(3) do
+      name = 'tftpbrute finds the configured config file'
+      resolved = resolve_attacker(name, nil, nil, 3)
+      next unless resolved
+      attacker, _attacker_ip, rhost = resolved
+
+      decoy = "secgen-absent-#{rand(36**8).to_s(36)}.cfg"
+      dict = "/tmp/secgen_tftpbrute_#{rand(36**8).to_s(36)}.txt"
+      run_on_system(attacker, "printf '%s\\n%s\\n' #{Shellwords.escape(remote_name.to_s)} #{Shellwords.escape(decoy)} > #{dict}")
       aux = run_msf_module('auxiliary/scanner/tftp/tftpbrute',
-                           options: {},
-                           label: 'tftp_config_leak')
+                           attacker: attacker, rhost: rhost,
+                           options: { 'RPORT' => port, 'DICTIONARY' => dict },
+                           label: name)
+      run_on_system(attacker, "rm -f #{dict}")
       next unless aux
 
-      out = aux[:msf_output].to_s
-      if out.include?('[+]')
-        pass_check('tftp_config_leak proves the misconfiguration',
-                   "auxiliary/scanner/tftp/tftpbrute on #{aux[:attacker]} reported a finding against #{aux[:rhost]}",
-                   tier: 3)
+      out = aux[:msf_output].to_s.gsub(/\e\[[0-9;?]*[A-Za-z]/, '')
+      reported = lambda do |file|
+        word = /(?<![^\s'"])#{Regexp.escape(file)}(?![^\s'"])/
+        out.lines.any? { |l| l.include?('[+]') && l.include?(rhost) && l =~ word }
+      end
+      found = reported.call(remote_name.to_s)
+      decoy_found = reported.call(decoy)
+      if found && !decoy_found
+        pass_check(name, "from #{attacker}: #{remote_name} reported on #{rhost}:#{port}, decoy not reported", tier: 3)
+      elsif decoy_found
+        fail_check(name, "the scanner also reported the non-existent decoy #{decoy}, so its findings prove nothing. See the msf_output evidence.", tier: 3)
       else
-        fail_check('tftp_config_leak proves the misconfiguration',
-                   'No MSF "[+]" success line in the auxiliary output; see msf_output evidence.',
-                   tier: 3)
+        fail_check(name, "no finding line naming #{remote_name} on #{rhost}. See the msf_output evidence.", tier: 3)
       end
     end
   end
