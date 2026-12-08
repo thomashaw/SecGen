@@ -35,9 +35,10 @@ class TftpdHpaTest < PostProvisionTest
     nonce = "secgen_tftp_#{Time.now.to_i}_#{rand(100000)}"
     body = "tftp-#{nonce}"
     test_file = File.join(directory.to_s, nonce)
-    # Without --secure clients name files by absolute path (curl sends the
-    # URL path minus its first slash, hence the double slash).
-    remote_name = ->(name) { secure ? name : "/#{File.join(directory.to_s, name)}" }
+    # Without --secure clients name files by absolute path. The URLs below put
+    # one slash after the port and curl drops it, so the absolute path (which
+    # starts with its own slash) reaches the server as is.
+    remote_name = ->(name) { secure ? name : File.join(directory.to_s, name) }
 
     tier(1) do
       test_local_command('tftpd-hpa installed', 'dpkg -l tftpd-hpa | grep -E "^ii"', 'tftpd-hpa')
