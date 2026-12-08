@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<vulnerability xmlns="http://www.github/cliffe/SecGen/vulnerability"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="http://www.github/cliffe/SecGen/vulnerability">
+
+  <name>TFTP Network Device Config Leak</name>
+  <author>SecGen Pipeline</author>
+  <module_license>MIT</module_license>
+  <description>A TFTP server exposed on every interface serves the backed-up running configuration of a network device. TFTP has no authentication, so anyone who can guess the file name (router-confg, startup-config and backup-config are all in Metasploit's TFTP wordlist) can download it. The Cisco-IOS-style config holds a privilege 15 account with a type 0 (plaintext) password and an enable secret, plus a banner motd carrying the strings to leak. The username and password are inputs so a scenario can wire them to a real account: the credential is then reused. Layered on the tftpd_hpa service module, which exposes the listener through requires_with_params; the config is a file of this module's own in the served directory.</description>
+
+  <type>tftp</type>
+  <privilege>info_leak</privilege>
+  <access>remote</access>
+  <platform>linux</platform>
+  <difficulty>low</difficulty>
+
+  <read_fact>username</read_fact>
+  <read_fact>password</read_fact>
+  <!-- File name in the TFTP root. Pick any entry of Metasploit's data/wordlists/tftp.txt,
+       e.g. router-confg, startup-config, backup-config, so tftpbrute finds it. -->
+  <read_fact>config_filename</read_fact>
+  <read_fact>strings_to_leak</read_fact>
+  <!-- Must equal the tftpd_hpa service's directory. That input is owned by the
+       service and cannot be read at Puppet time yet, so the test checks they match. -->
+  <read_fact>directory</read_fact>
+
+  <default_input into="username">
+    <generator type="username_generator"/>
+  </default_input>
+  <default_input into="password">
+    <generator type="weak_password_generator"/>
+  </default_input>
+  <default_input into="config_filename">
+    <value>router-confg</value>
+  </default_input>
+  <default_input into="strings_to_leak">
+    <generator type="message_generator"/>
+  </default_input>
+  <default_input into="directory">
+    <value>/srv/tftp</value>
+  </default_input>
+
+  <reference>https://www.rapid7.com/db/modules/auxiliary/scanner/tftp/tftpbrute/</reference>
+  <reference>https://www.rapid7.com/db/modules/auxiliary/admin/tftp/tftp_transfer_util/</reference>
+  <reference>https://www.rfc-editor.org/rfc/rfc1350</reference>
+
+  <msf_module>auxiliary/scanner/tftp/tftpbrute</msf_module>
+
+  <!-- The service listens on every interface (appended; the most permissive
+       address wins), and the config file is this module's own drop-in. -->
+  <requires_with_params>
+    <service module_path=".*/tftpd_hpa">
+      <input into="address" append="true">
+        <value>0.0.0.0:69</value>
+      </input>
+    </service>
+  </requires_with_params>
+
+  <CyBOK KA="NS" topic="Network protocols and vulnerability">
+    <keyword>TFTP</keyword>
+    <keyword>INFORMATION LEAKAGE</keyword>
+    <keyword>PASSWORD REUSE</keyword>
+  </CyBOK>
+
+</vulnerability>
