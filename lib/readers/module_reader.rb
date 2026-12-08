@@ -189,10 +189,10 @@ class ModuleReader < XMLReader
           require[name] = [attr.value] unless attr.value.to_s.empty?
         end
         inputs = []
-        required_node.xpath('*[local-name()="input"]').each do |input_node|
+        required_node.xpath('input').each do |input_node|
           into = input_node['into'].to_s.strip
           append = %w[true 1].include?(input_node['append'].to_s.strip)
-          sources = input_node.elements.map { |source| [source.name.to_sym, source.text] }
+          sources = input_node.elements.map { |source| [source.name.to_sym, source.name == 'input_fact' ? source.text.strip : source.text] }
           sources.each do |kind, name|
             if kind == :input_fact && !own_read_facts.include?(name)
               Print.err "Module #{module_path}: <requires_with_params> <input into=\"#{into}\"> uses <input_fact>#{name}</input_fact>, which is not one of its read_facts"
