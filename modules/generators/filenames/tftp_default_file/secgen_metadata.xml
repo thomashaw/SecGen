@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+
+<generator xmlns="http://www.github/cliffe/SecGen/generator"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://www.github/cliffe/SecGen/generator">
+  <name>TFTP Default Filename Generator</name>
+  <author>Thomas Shaw</author>
+  <module_license>MIT</module_license>
+  <description>Picks a file name that network devices commonly fetch over TFTP (phone and router configs, boot files, firmware), so a file served at that name can be found with the stock TFTP brute-force wordlists (Metasploit's scanner/tftp/tftpbrute, nmap's tftp-enum). The default wordlist, lib/resources/wordlists/tftp_default_files, is a copy of Metasploit's data/wordlists/tftp.txt (BSD-3-Clause, Rapid7). Names in a subdirectory (such as pxelinux.cfg/default) are skipped, so the result is always a plain file name.</description>
+
+  <type>tftp_filename_generator</type>
+  <type>local_calculation</type>
+  <platform>linux</platform>
+  <platform>windows</platform>
+
+  <reference>https://github.com/rapid7/metasploit-framework/blob/master/data/wordlists/tftp.txt</reference>
+
+  <read_fact>wordlist</read_fact>
+
+  <default_input into="wordlist">
+    <value>tftp_default_files</value>
+  </default_input>
+
+  <output_type>filename</output_type>
+</generator>
