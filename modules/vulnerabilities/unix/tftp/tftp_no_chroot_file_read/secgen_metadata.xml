@@ -66,6 +66,14 @@
   <hint>A TFTP server that does not confine clients to its directory</hint>
   <solution>Run tftpd-hpa with --secure, so clients are confined to the TFTP directory, and keep credentials out of world-readable files</solution>
 
+  <!-- This module turns --secure off on the shared tftpd_hpa service, after
+       which the server only accepts absolute paths. tftp_config_leak relies on
+       bare names from the stock tftpbrute wordlist, so keep the two off the
+       same system. -->
+  <conflict>
+    <module_path>.*/tftp_config_leak</module_path>
+  </conflict>
+
   <!-- The service owns /etc/default/tftpd-hpa. This module sets its shared
        inputs: expose the server on every interface, turn off the secure option, and serve
        the application directory. All three append, so other vulnerabilities on
