@@ -46,6 +46,14 @@
 
   <msf_module>auxiliary/scanner/tftp/tftpbrute</msf_module>
 
+  <!-- tftp_no_chroot_file_read turns --secure off on the shared tftpd_hpa
+       service. Without --secure the server only accepts absolute paths, so the
+       bare names in the stock tftpbrute wordlist find nothing and this module's
+       route breaks. Keep the two off the same system. -->
+  <conflict>
+    <module_path>.*/tftp_no_chroot_file_read</module_path>
+  </conflict>
+
   <!-- The service listens on every interface (appended; the most permissive
        address wins), and the config file is this module's own drop-in. -->
   <requires_with_params>
