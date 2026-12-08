@@ -66,8 +66,29 @@ class EtcdUnauthSecretsTest < PostProvisionTest
       end
     end
 
-    # TODO tier 3 (exploit): hand-written — run auxiliary/scanner/etcd/open_key_scanner from the attacker VM with run_msf_module (as postgres_hashdump does) and assert the output or loot contains strings_to_leak
-    # msf_module: auxiliary/scanner/etcd/open_key_scanner
+    # Tier 3: prove the misconfiguration with the stock MSF auxiliary module.
+    # run_msf_module runs it from the attacker VM (RHOSTS set automatically) and
+    # returns :msf_output. The assertion below is a generic success heuristic (an
+    # MSF "[+]" finding line). TODO t3-worker: tighten it to a module-specific
+    # token from the msf_output_open_key_scanner evidence, and add any options the module
+    # needs (credentials, RPORT) from the module's json_inputs.
+    tier(3) do
+      aux = run_msf_module('auxiliary/scanner/etcd/open_key_scanner',
+                           options: {},
+                           label: 'etcd_unauth_secrets')
+      next unless aux
+
+      out = aux[:msf_output].to_s
+      if out.include?('[+]')
+        pass_check('etcd_unauth_secrets proves the misconfiguration',
+                   "auxiliary/scanner/etcd/open_key_scanner on #{aux[:attacker]} reported a finding against #{aux[:rhost]}",
+                   tier: 3)
+      else
+        fail_check('etcd_unauth_secrets proves the misconfiguration',
+                   'No MSF "[+]" success line in the auxiliary output; see msf_output evidence.',
+                   tier: 3)
+      end
+    end
   end
 end
 
