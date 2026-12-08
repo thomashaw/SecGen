@@ -1,9 +1,9 @@
 #!/usr/bin/ruby
 require_relative '../../../../../lib/objects/local_string_generator.rb'
 
-# Picks one name from a TFTP default-file wordlist (by default a copy of
-# Metasploit's data/wordlists/tftp.txt), skipping blank lines and names in a
-# subdirectory.
+# Picks one name from a TFTP default-file wordlist (by default the text config
+# names that are in both Metasploit's and nmap's TFTP wordlists), skipping blank
+# lines and names in a subdirectory.
 class TftpDefaultFileGenerator < StringGenerator
   attr_accessor :wordlist
 
