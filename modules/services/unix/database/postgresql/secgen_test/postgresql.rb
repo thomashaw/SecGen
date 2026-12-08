@@ -17,7 +17,10 @@ class PostgresqlTest < PostProvisionTest
     db        = self.json_inputs['database_name']&.first
     user      = self.json_inputs['username']&.first
     password  = self.json_inputs['password']&.first
-    listen    = self.json_inputs['listen_addresses']&.first
+    # shared inputs: '*' anywhere in listen_addresses wins, else the entries joined
+    listens   = (self.json_inputs['listen_addresses'] || []).reject(&:empty?)
+    listen    = listens.empty? ? nil : (listens.include?('*') ? '*' : listens.uniq.join(','))
+    remote    = (self.json_inputs['remote_users'] || []).reject(&:empty?).uniq
     method    = self.json_inputs['auth_method']&.first
 
     tier(1) do
@@ -26,6 +29,11 @@ class PostgresqlTest < PostProvisionTest
       test_local_command('postgresql enabled at boot', 'systemctl is-enabled postgresql', 'enabled')
       test_local_command('configured port', 'grep -E "^port" /etc/postgresql/15/main/conf.d/secgen.conf', port.to_s) if port
       test_local_command('configured listen_addresses', 'grep -E "^listen_addresses" /etc/postgresql/15/main/conf.d/secgen.conf', listen.to_s) if listen
+      remote.each do |r|
+        test_local_command("pg_hba.conf remote rule for #{r}",
+                           "grep -E '^host\\s+all\\s+#{Regexp.escape(r)}\\s+0\\.0\\.0\\.0/0\\s+md5\\s*$' /etc/postgresql/15/main/pg_hba.conf",
+                           'md5')
+      end
       if db && user && method
         test_local_command('pg_hba.conf line for the role',
                            "grep -E '^host\\s+#{db}\\s+#{user}\\s+127\\.0\\.0\\.1/32\\s+#{method}\\s*$' /etc/postgresql/15/main/pg_hba.conf",

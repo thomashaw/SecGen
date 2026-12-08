@@ -22,7 +22,6 @@
 
   <read_fact>username</read_fact>
   <read_fact>password</read_fact>
-  <read_fact>auth_method</read_fact>
 
   <!-- The superuser the exploit authenticates as; postgres matches the MSF default. -->
   <default_input into="username">
@@ -34,11 +33,6 @@
     <generator type="weak_password_generator"/>
   </default_input>
 
-  <!-- pg_hba.conf method for the superuser's network rule. scram-sha-256 matches
-       the required service's default password storage and its loopback rules. -->
-  <default_input into="auth_method">
-    <value>scram-sha-256</value>
-  </default_input>
 
   <!--optional details-->
   <cve>CVE-2019-9193</cve>
@@ -62,11 +56,20 @@
   </conflict>
 
   <requires>
-    <module_path>modules/services/unix/database/postgresql</module_path>
-  </requires>
-  <requires>
     <type>update</type>
   </requires>
+  <!-- The service binds every interface and lets the superuser log in from
+       any host (md5 rule; PostgreSQL uses SCRAM for a SCRAM-stored password). -->
+  <requires_with_params>
+    <service module_path=".*/database/postgresql">
+      <input into="listen_addresses" append="true">
+        <value>*</value>
+      </input>
+      <input into="remote_users" append="true">
+        <input_fact>username</input_fact>
+      </input>
+    </service>
+  </requires_with_params>
 
   <CyBOK KA="AAA" topic="Authentication">
     <keyword>Passwords and alternatives</keyword>

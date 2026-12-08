@@ -8,22 +8,20 @@ class PostgresqlCopyRceTest < PostProvisionTest
     super
   end
 
-  # read_facts: username, password, auth_method — all three are observable on the
-  # box and checked below. This module adds no port input of its own; the
-  # required postgresql service defaults to 5432, so the port is hardcoded like
-  # the mysql vuln tests hardcode 3306.
+  # read_facts: username and password, both observable on the box and checked
+  # below. The listener, the network pg_hba rule (md5, from remote_users) and the
+  # port belong to the postgresql service, whose final inputs are read here.
   def test_module
     super
     user   = self.json_inputs['username']&.first    || 'postgres'
     pass   = self.json_inputs['password']&.first     || 'postgres'
-    method = self.json_inputs['auth_method']&.first  || 'scram-sha-256'
-    port   = 5432
-    conf   = '/etc/postgresql/15/main/conf.d/zz_secgen_copy_rce.conf'
+    method = 'md5'
+    port   = (get_json_inputs('postgresql')['port']&.first || 5432).to_i
     hba    = '/etc/postgresql/15/main/pg_hba.conf'
 
     tier(1) do
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
-      test_local_command('cluster opened to the network', "grep -E '^listen_addresses' #{conf}", "'*'")
+      test_local_command('cluster opened to the network', "runuser -u postgres -- psql -p #{port} -tAc 'SHOW listen_addresses'", '*')
       test_local_command('pg_hba allows the superuser from any host',
                          "grep -E '^host\\s+all\\s+#{Regexp.escape(user)}\\s+0\\.0\\.0\\.0/0\\s+#{Regexp.escape(method)}' #{hba}",
                          user)
@@ -50,8 +48,8 @@ class PostgresqlCopyRceTest < PostProvisionTest
       end
     end
 
-    # This module has no port input, so self.port is -1; the required postgresql
-    # service listens on 5432 (hardcoded like the mysql vuln tests use 3306). The
+    # This module has no port input, so self.port is -1; the port is the
+    # postgresql service's (read above). The
     # superuser credential is generated (weak), so it never matches the module's
     # default postgres/postgres — pass USERNAME/PASSWORD so MSF can authenticate.
     test_msf_exploit('exploit/multi/postgres/postgres_copy_from_program_cmd_exec',
