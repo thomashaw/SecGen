@@ -8,7 +8,7 @@ class TftpWritableCronHookTest < PostProvisionTest
     super
   end
 
-  # Inputs: upload_subdir, hook_name, directory, strings_to_leak and leaked_filenames
+  # Inputs: upload_subdir, hook_name, directory, hint_filename, strings_to_leak and leaked_filenames
   # are all checked below. The exposure (address, allow_create, secure) belongs to the
   # tftpd_hpa service, which this module appends to through requires_with_params, so
   # those are read from the service's final inputs, not from this module's.
@@ -17,6 +17,7 @@ class TftpWritableCronHookTest < PostProvisionTest
     subdir    = self.json_inputs['upload_subdir']&.first
     hook      = self.json_inputs['hook_name']&.first
     directory = self.json_inputs['directory']&.first
+    hint      = self.json_inputs['hint_filename']&.first
     flags     = self.json_inputs['strings_to_leak'] || []
     filenames = self.json_inputs['leaked_filenames'] || []
 
@@ -41,8 +42,13 @@ class TftpWritableCronHookTest < PostProvisionTest
       test_local_command('upload subdirectory owned by tftp', "stat -c %U #{Shellwords.escape(hook_dir)}", 'tftp')
       test_local_command('tftp can write to the upload subdirectory',
                          "runuser -u tftp -- sh -c 'f=#{Shellwords.escape(hook_dir)}/.t$$; touch $f && rm -f $f && echo writable'", 'writable')
-      test_local_command('README in the served directory names the hook',
-                         "grep -F #{Shellwords.escape(hook)} #{Shellwords.escape(File.join(directory.to_s, 'README.txt'))}", hook.to_s)
+      hint_path = File.join(directory.to_s, hint.to_s)
+      test_local_command('hint file is world-readable (tftpd-hpa serves only o+r files)',
+                         "stat -c %a #{Shellwords.escape(hint_path)}", '644')
+      test_local_command('hint file names the upload subdirectory',
+                         "grep -F #{Shellwords.escape("#{subdir}/")} #{Shellwords.escape(hint_path)}", "#{subdir}/")
+      test_local_command('hint file names the hook',
+                         "grep -F #{Shellwords.escape(hook)} #{Shellwords.escape(hint_path)}", hook.to_s)
       test_local_command('cron file owned by root', "stat -c '%U %a' #{cron_file}", 'root 644')
       test_local_command('cron job runs the hook as root every minute',
                          "grep -E #{Shellwords.escape("^\\* \\* \\* \\* \\* root cd #{hook_dir} .*\\./#{hook}")} #{cron_file}", 'root')
@@ -79,7 +85,10 @@ class TftpWritableCronHookTest < PostProvisionTest
       run_command("rm -f #{Shellwords.escape(landed)}")
     end
 
-    # Tier 3: from the attacker VM, upload the hook script over TFTP, let the minutely
+    # Tier 3: from the attacker VM, check the hint's name is in the stock TFTP wordlist
+    # (TFTP cannot list files, so that is how a student finds it), fetch the hint over
+    # TFTP and take the upload folder and script name from it, upload the hook script
+    # there over TFTP, let the minutely
     # root cron job run it, then fetch the result back over TFTP. The hook copies
     # everything in /root (the flag lives there, root-only 0600) plus `id` and the
     # hostname into a world-readable file in the served directory, so the proof that
@@ -90,13 +99,47 @@ class TftpWritableCronHookTest < PostProvisionTest
       next unless resolved
       attacker, _attacker_ip, rhost = resolved
 
+      # 1. The hint's name must be one the student's scanner tries by default.
+      stock_name = 'hint_filename is in the stock tftpbrute wordlist'
+      stock = run_on_system(attacker,
+                            "f=/usr/share/metasploit-framework/data/wordlists/tftp.txt; " \
+                            "[ -f \"$f\" ] || f=$(find / -xdev -path '*/data/wordlists/tftp.txt' 2>/dev/null | head -1); " \
+                            "[ -n \"$f\" ] || { echo NO_LIST; exit 0; }; " \
+                            "grep -qxF -- #{Shellwords.escape(hint.to_s)} \"$f\" && echo IN_LIST \"$f\" || echo NOT_IN_LIST \"$f\"")
+      stock_out = stock[:stdout].to_s
+      if stock_out.include?('NOT_IN_LIST')
+        fail_check(stock_name, "#{hint} is not in #{stock_out.split.last}, so the scanner's defaults will not find it", tier: 3)
+      elsif stock_out.include?('IN_LIST')
+        pass_check(stock_name, "#{hint} is in #{stock_out.split.last} on #{attacker}", tier: 3)
+      else
+        fail_check(stock_name, "could not find the stock wordlist on #{attacker} (#{stock_out.strip[0, 200].inspect})", tier: 3)
+      end
+
+      # 2. Fetch the hint over TFTP and read the folder and script name from it, the
+      #    way a student would, rather than from this module's inputs.
+      hint_remote = secure ? hint.to_s : "/#{File.join(directory.to_s, hint.to_s)}"
+      hint_out = run_on_system(attacker,
+                               "curl -sS --max-time 15 \"tftp://#{rhost}:#{port}/#{hint_remote}\" 2>&1",
+                               timeout: 60)[:stdout].to_s
+      add_evidence('hint_from_attacker', "echo #{Shellwords.escape(hint_out)}")
+      found_subdir = hint_out[%r{staged in (\S+)/}, 1]
+      found_hook   = hint_out[/If it finds (\S+)/, 1]
+      hint_check = 'attacker reads the upload folder and script name from the hint over TFTP'
+      if found_subdir == subdir && found_hook == hook
+        pass_check(hint_check, "#{hint} names #{found_subdir}/#{found_hook}", tier: 3)
+      else
+        fail_check(hint_check, "hint fetch returned #{hint_out[0, 200].inspect}", tier: 3)
+        next
+      end
+      hook_dir = File.join(directory.to_s, found_subdir)
+
       nonce      = "secgen_t3_#{Time.now.to_i}_#{rand(100000)}"
       out_name   = "#{nonce}.out"
       target_out = File.join(directory.to_s, out_name)
       # In secure mode tftpd-hpa chroots to the served directory, so clients name files
       # relative to it; without --secure curl drops the leading slash of the absolute
       # path (mirrors the tier-2 upload, which is verified to land in the subdirectory).
-      upload_remote   = secure ? "#{subdir}/#{hook}" : "/#{hook_dir}/#{hook}"
+      upload_remote   = secure ? "#{found_subdir}/#{found_hook}" : "/#{hook_dir}/#{found_hook}"
       download_remote = secure ? out_name : "/#{target_out}"
 
       hook_script = [

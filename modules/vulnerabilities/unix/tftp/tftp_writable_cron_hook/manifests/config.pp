@@ -1,5 +1,5 @@
 # A subdirectory of the TFTP root that tftp can write to, a root cron job that runs a
-# fixed script name from it, a README hinting at the convention and a root-only flag.
+# fixed script name from it, a note (at a stock TFTP wordlist name) hinting at the convention and a root-only flag.
 #
 # The tftpd_hpa service (a required module, applied first) exposes the server and turns
 # uploads on through <requires_with_params>, and creates the served directory owned by
@@ -9,6 +9,7 @@ class tftp_writable_cron_hook::config {
   $upload_subdir     = $secgen_parameters['upload_subdir'][0]
   $hook_name         = $secgen_parameters['hook_name'][0]
   $directory         = $secgen_parameters['directory'][0]
+  $hint_filename     = $secgen_parameters['hint_filename'][0]
   $leaked_filenames  = $secgen_parameters['leaked_filenames']
   $strings_to_leak   = $secgen_parameters['strings_to_leak']
 
@@ -23,6 +24,11 @@ class tftp_writable_cron_hook::config {
     fail("tftp_writable_cron_hook: directory '${directory}' must be an absolute path")
   }
 
+  # A name from the TFTP wordlist (some contain ~), never a path
+  unless $hint_filename =~ /^[A-Za-z0-9_.~-]+$/ and $hint_filename != $upload_subdir {
+    fail("tftp_writable_cron_hook: hint_filename '${hint_filename}' must be a plain file name, not the upload subdirectory")
+  }
+
   $hook_dir = "${directory}/${upload_subdir}"
 
   ensure_packages(['cron'])
@@ -34,7 +40,7 @@ class tftp_writable_cron_hook::config {
     mode   => '0755',
   }
 
-  file { "${directory}/README.txt":
+  file { "${directory}/${hint_filename}":
     ensure  => file,
     owner   => 'tftp',
     group   => 'tftp',

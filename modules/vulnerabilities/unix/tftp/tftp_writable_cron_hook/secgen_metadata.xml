@@ -6,7 +6,7 @@
   <name>TFTP Upload into a Root Cron Hook Directory</name>
   <author>SecGen Pipeline</author>
   <module_license>MIT</module_license>
-  <description>Exposes the tftpd-hpa TFTP server on every interface with uploads enabled, and gives it a subdirectory (firmware by default) that a root cron job trusts. Every minute the job runs a script with a fixed name (post-update.sh by default) from that subdirectory, if one is present, "to apply firmware staged by the network team", then removes it. Anyone who can reach UDP port 69 can upload that script and have it run as root. A README in the served directory hints at the convention. The flag is in a root-only file under /root. The exposure is set on the tftpd-hpa service through requires_with_params (the address and allow_create inputs are shared, so this module appends to them); this module never edits /etc/default/tftpd-hpa.</description>
+  <description>Exposes the tftpd-hpa TFTP server on every interface with uploads enabled, and gives it a subdirectory (firmware by default) that a root cron job trusts. Every minute the job runs a script with a fixed name (post-update.sh by default) from that subdirectory, if one is present, "to apply firmware staged by the network team", then removes it. Anyone who can reach UDP port 69 can upload that script and have it run as root. A note in the served directory, at a file name from the stock TFTP brute-force wordlists (chosen by the tftp_default_file generator), hints at the convention. The flag is in a root-only file under /root. The exposure is set on the tftpd-hpa service through requires_with_params (the address and allow_create inputs are shared, so this module appends to them); this module never edits /etc/default/tftpd-hpa.</description>
 
   <type>tftp</type>
   <type>cron_privilege_escalation</type>
@@ -18,6 +18,7 @@
   <read_fact>upload_subdir</read_fact>
   <read_fact>hook_name</read_fact>
   <read_fact>directory</read_fact>
+  <read_fact>hint_filename</read_fact>
   <read_fact>strings_to_leak</read_fact>
   <read_fact>leaked_filenames</read_fact>
 
@@ -36,6 +37,13 @@
     <value>/srv/tftp</value>
   </default_input>
 
+  <!-- Name of the note that tells the student where to stage the hook. TFTP cannot list
+       files, so it must be a name the stock wordlists (Metasploit tftpbrute, nmap
+       tftp-enum) try; the test checks it is in Metasploit's list. A plain file name. -->
+  <default_input into="hint_filename">
+    <generator type="tftp_filename_generator"/>
+  </default_input>
+
   <!-- The flag, root-only in /root. -->
   <default_input into="strings_to_leak">
     <generator type="flag_generator"/>
@@ -52,8 +60,8 @@
        satisfying its own requirement. -->
 
   <!--optional hints-->
-  <hint>The TFTP server accepts uploads, and a README in its root mentions a staging folder.</hint>
-  <solution>Read README.txt over TFTP, upload a script named post-update.sh into the firmware folder, and wait for the minutely root job to run it (for example copy the flag from /root into the served directory, then fetch it).</solution>
+  <hint>TFTP cannot list files, so brute-force common device file names. One of them is a note about a staging folder, and the server accepts uploads.</hint>
+  <solution>Find the note with a TFTP file-name scan using the stock wordlist (for example Metasploit's scanner/tftp/tftpbrute) and download it, upload a script named post-update.sh into the firmware folder, and wait for the minutely root job to run it (for example copy the flag from /root into the served directory, then fetch it).</solution>
 
   <!-- tftpd-hpa listens on loopback and refuses uploads by default. address and
        allow_create are shared inputs: this module appends, the most permissive value wins. -->
