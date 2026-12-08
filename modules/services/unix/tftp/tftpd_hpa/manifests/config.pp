@@ -46,6 +46,20 @@ class tftpd_hpa::config {
     require => Class['tftpd_hpa::install'],
   }
 
+  # in.tftpd aborts at start ("<dir> missing, aborting") if a listed directory
+  # does not exist, and this service runs before the vulnerability module that
+  # populates its extra directory. Create them here (root-owned, searchable);
+  # the vulnerability module sets modes and contents later.
+  $directories.each |$d| {
+    if $d != $directory {
+      exec { "create tftp extra directory ${d}":
+        command => "/bin/mkdir -p ${d}",
+        creates => $d,
+        before  => File['/etc/default/tftpd-hpa'],
+      }
+    }
+  }
+
   # owned by the tftp user so --create uploads can land; other modules add files here
   file { $directory:
     ensure  => directory,
