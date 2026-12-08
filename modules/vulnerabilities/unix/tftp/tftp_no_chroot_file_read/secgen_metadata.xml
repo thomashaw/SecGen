@@ -7,10 +7,11 @@
   <author>SecGen Pipeline</author>
   <module_license>MIT</module_license>
   <description>A tftpd-hpa server that runs without --secure, so it does not confine clients to its TFTP
-    directory and takes absolute paths. The TFTP directory holds a README that names the absolute path of a
+    directory and takes absolute paths. The TFTP directory holds a note, at a file name from the stock TFTP brute-force wordlists (chosen by the
+    tftp_default_file generator), that names the absolute path of a
     backup agent configuration file under the application directory. That file is world-readable and holds a
-    username and password, so anyone who can reach UDP port 69 can read the README (requested as
-    README.txt inside the TFTP directory, by absolute path, because without --secure tftpd-hpa accepts only absolute paths), then fetch the
+    username and password, so anyone who can reach UDP port 69 can read the note (requested
+    inside the TFTP directory by absolute path, because without --secure tftpd-hpa accepts only absolute paths), then fetch the
     configuration file by its absolute path. Files that are not world-readable (such as /etc/shadow) stay out
     of reach, because tftpd-hpa serves only o+r files.</description>
 
@@ -25,6 +26,7 @@
   <read_fact>password</read_fact>
   <read_fact>strings_to_leak</read_fact>
   <read_fact>directory</read_fact>
+  <read_fact>hint_filename</read_fact>
 
   <!-- The application whose configuration is exposed. Must be an absolute path.
        It is added to the tftpd_hpa service's extra_directories, so the server
@@ -53,6 +55,13 @@
     <value>/srv/tftp</value>
   </default_input>
 
+  <!-- Name of the note in the TFTP directory. TFTP cannot list files, so it must be
+       a name the stock wordlists (Metasploit tftpbrute, nmap tftp-enum) try; the
+       test checks it is in Metasploit's list. A plain file name. -->
+  <default_input into="hint_filename">
+    <generator type="tftp_filename_generator"/>
+  </default_input>
+
   <!--optional details-->
   <reference>https://manpages.debian.org/bookworm/tftpd-hpa/in.tftpd.8.en.html</reference>
   <reference>https://www.rfc-editor.org/rfc/rfc1350</reference>
@@ -63,7 +72,7 @@
        "tftpd-hpa" would make this module satisfy its own <requires>). -->
 
   <!--optional hints-->
-  <hint>A TFTP server that does not confine clients to its directory</hint>
+  <hint>A TFTP server that does not confine clients to its directory. It cannot list files, so try common device file names, by absolute path.</hint>
   <solution>Run tftpd-hpa with --secure, so clients are confined to the TFTP directory, and keep credentials out of world-readable files</solution>
 
   <!-- This module turns --secure off on the shared tftpd_hpa service, after

@@ -1,4 +1,5 @@
-# Plant the two files the attack follows: a README in the TFTP directory that
+# Plant the two files the attack follows: a note in the TFTP directory, at a
+# name from the stock TFTP wordlist, that
 # names an absolute path, and a world-readable configuration file at that path
 # under the application directory.
 #
@@ -11,6 +12,12 @@ class tftp_no_chroot_file_read::config {
   $password          = $secgen_parameters['password'][0]
   $strings_to_leak   = $secgen_parameters['strings_to_leak']
   $directory         = $secgen_parameters['directory'][0]
+  $hint_filename     = $secgen_parameters['hint_filename'][0]
+
+  # A name from the TFTP wordlist (some contain ~), never a path
+  unless $hint_filename =~ /^[A-Za-z0-9_.~-]+$/ {
+    fail("tftp_no_chroot_file_read: hint_filename '${hint_filename}' must be a plain file name")
+  }
 
   unless $app_directory =~ /^\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_.-]$/ {
     fail("tftp_no_chroot_file_read: app_directory '${app_directory}' must be an absolute path")
@@ -57,7 +64,7 @@ class tftp_no_chroot_file_read::config {
   }
 
   # The hint: a file in the TFTP directory that gives away an absolute path
-  file { "${directory}/README.txt":
+  file { "${directory}/${hint_filename}":
     ensure  => file,
     owner   => 'root',
     group   => 'root',
