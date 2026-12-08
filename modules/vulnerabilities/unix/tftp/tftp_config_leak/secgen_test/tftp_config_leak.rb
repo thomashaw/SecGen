@@ -80,7 +80,29 @@ class TftpConfigLeakTest < PostProvisionTest
       end
     end
 
-    # TODO tier 3 (exploit): hand-written — auxiliary/scanner/tftp/tftpbrute from the attacker finds the file, then a TFTP download holds the password (run_msf_module, as postgres_hashdump does)
+    # Tier 3: prove the misconfiguration with the stock MSF auxiliary module.
+    # run_msf_module runs it from the attacker VM (RHOSTS set automatically) and
+    # returns :msf_output. The assertion below is a generic success heuristic (an
+    # MSF "[+]" finding line). TODO t3-worker: tighten it to a module-specific
+    # token from the msf_output_tftpbrute evidence, and add any options the module
+    # needs (credentials, RPORT) from the module's json_inputs.
+    tier(3) do
+      aux = run_msf_module('auxiliary/scanner/tftp/tftpbrute',
+                           options: {},
+                           label: 'tftp_config_leak')
+      next unless aux
+
+      out = aux[:msf_output].to_s
+      if out.include?('[+]')
+        pass_check('tftp_config_leak proves the misconfiguration',
+                   "auxiliary/scanner/tftp/tftpbrute on #{aux[:attacker]} reported a finding against #{aux[:rhost]}",
+                   tier: 3)
+      else
+        fail_check('tftp_config_leak proves the misconfiguration',
+                   'No MSF "[+]" success line in the auxiliary output; see msf_output evidence.',
+                   tier: 3)
+      end
+    end
   end
 end
 
