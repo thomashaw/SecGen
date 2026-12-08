@@ -145,28 +145,32 @@ class EtcdWritableJobHookTest < PostProvisionTest
           body = res[:stdout].to_s
           add_evidence('attacker_loot_read', "echo #{Shellwords.escape(body[0, 4000])}")
 
-          value = begin
-                    JSON.parse(body).dig('node', 'value')
-                  rescue StandardError
-                    nil
-                  end
+          # The guest-agent transport can append terminal control bytes (seen:
+          # a trailing ESC[3J) to captured stdout, so JSON.parse on the raw
+          # reply is unreliable. Pull the loot value out textually instead: the
+          # marker, uid and base64 flag are all plain ASCII in the v2 reply and
+          # the value holds no double-quote of its own. Fall back to the whole
+          # cleaned reply if the quote extraction misses.
+          clean = body.gsub(/\e\[[0-9;?]*[ -\/]*[@-~]/, '')
+          value = clean[/"value"\s*:\s*"([^"]*)"/, 1] || clean
 
-          if value.nil? || !value.include?(marker)
+          unless value.include?(marker)
             fail_check(name, "flag not exfiltrated to the loot key within ~150 s (timer may not have run the hook)",
                        evidence: "--- loot GET body\n#{body}", tier: 3)
+            next
+          end
+
+          uid_root   = !(value =~ /\buid=0\b/).nil?
+          b64        = value[/b64=([A-Za-z0-9+\/]+={0,2})/, 1]
+          leaked     = b64 ? (Base64.decode64(b64) rescue '') : ''
+          flag_shown = leaked.include?(flag_text)
+          if uid_root && flag_shown
+            pass_check(name, "attacker PUT the pre_hook key over the unauthenticated v2 API from #{attacker_ip}; " \
+                             "the root timer ran it (uid=0) and the root-only flag came back through the loot key", tier: 3)
           else
-            uid_root  = value =~ /\buid=0\b/
-            b64        = value[/b64=(\S+)/, 1]
-            leaked     = b64 ? (Base64.decode64(b64) rescue '') : ''
-            flag_shown = leaked.include?(flag_text)
-            if uid_root && flag_shown
-              pass_check(name, "attacker PUT the pre_hook key from #{attacker_ip}; the root timer ran it (uid=0) " \
-                               "and the root-only flag came back through the loot key", tier: 3)
-            else
-              fail_check(name, "loot key reached but proof incomplete " \
-                               "(uid=0: #{!uid_root.nil?}, flag recovered: #{flag_shown})",
-                         evidence: "--- loot value\n#{value}", tier: 3)
-            end
+            fail_check(name, "loot key reached but proof incomplete " \
+                             "(uid=0: #{uid_root}, flag recovered: #{flag_shown})",
+                       evidence: "--- loot value\n#{value}", tier: 3)
           end
         end
       end
