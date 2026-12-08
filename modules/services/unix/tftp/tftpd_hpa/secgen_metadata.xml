@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+
+<service xmlns="http://www.github/cliffe/SecGen/service"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.github/cliffe/SecGen/service">
+  <name>TFTP server (tftpd-hpa)</name>
+  <author>SecGen Pipeline</author>
+  <module_license>MIT</module_license>
+  <description>A standard, non-vulnerable tftpd-hpa TFTP server from the Debian repositories. By default it runs with --secure (clients are confined to the TFTP directory), listens on loopback only and refuses uploads. Without --secure it adds a remap rule that puts relative file names under the TFTP directory, so clients can use the same bare names (router-confg) either way, and absolute paths as well. Vulnerability modules require it with requires_with_params and add files to the directory with a file of their own; they never rewrite /etc/default/tftpd-hpa. address, allow_create, secure and extra_directories are shared inputs that vulnerabilities append to, and the most permissive value wins; directory is owned by one module.</description>
+
+  <type>tftp</type>
+  <platform>linux</platform>
+
+  <read_fact>address</read_fact>
+  <read_fact>directory</read_fact>
+  <read_fact>allow_create</read_fact>
+  <read_fact>secure</read_fact>
+  <read_fact>extra_directories</read_fact>
+
+  <!-- Shared. host:port for tftpd-hpa's address option; '0.0.0.0:69' (or ':69')
+       exposes the service. tftpd-hpa takes one address, so an exposed entry
+       anywhere in the list wins, otherwise the first entry is used. -->
+  <default_input into="address">
+    <value>127.0.0.1:69</value>
+  </default_input>
+
+  <!-- Owned (replace). The directory clients are confined to. Vulnerability modules add files here. -->
+  <default_input into="directory">
+    <value>/srv/tftp</value>
+  </default_input>
+
+  <!-- Shared. 'true' anywhere in the list adds create, so clients can upload new files. -->
+  <default_input into="allow_create">
+    <value>false</value>
+  </default_input>
+
+  <!-- Shared. 'false' anywhere in the list drops secure (the chroot into
+       directory). Without it clients may also request absolute paths, access is
+       limited to names under directory and extra_directories, and a remap
+       rule (/etc/tftpd-hpa.remap) puts relative names under directory, so
+       bare names work in both modes. -->
+  <default_input into="secure">
+    <value>true</value>
+  </default_input>
+
+  <!-- Shared (append). More directories the server will serve from; only used
+       when secure is off (secure allows exactly one directory). Empty entries
+       are ignored. -->
+  <default_input into="extra_directories">
+    <value></value>
+  </default_input>
+
+  <!--optional details-->
+  <reference>https://manpages.debian.org/bookworm/tftpd-hpa/in.tftpd.8.en.html</reference>
+  <reference>https://www.rfc-editor.org/rfc/rfc1350</reference>
+  <!-- Hyphenated on purpose: vulnerability modules <require> this name, and the resolver
+       matches software_name as an unanchored regexp, so it must not match any
+       vulnerability module's own name or path (which use underscores). -->
+  <software_name>tftpd-hpa</software_name>
+  <software_license>BSD</software_license>
+
+  <requires>
+    <type>update</type>
+  </requires>
+
+</service>
