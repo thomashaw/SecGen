@@ -15,6 +15,7 @@ class TftpNoChrootFileReadTest < PostProvisionTest
   # The server settings this module sets (address, secure, extra_directories)
   # are shared with the tftpd_hpa service, so the final values are read from the
   # service's json_inputs, not from this module's.
+  # Without --secure every request must be an absolute path, including the hint.
   # Fetches use curl's tftp:// support, so the target needs no tftp client package.
   def test_module
     super
@@ -84,9 +85,9 @@ class TftpNoChrootFileReadTest < PostProvisionTest
       end
       test_local_command('tftpd listening', "ss -lun | grep -E '(0\\.0\\.0\\.0|\\*):#{port}\\s'", ":#{port}")
 
-      # The hint is served by its plain name, from the TFTP directory
-      test_local_command('hint file served by name',
-                         "curl -sS --max-time 15 tftp://#{local_host}:#{port}/README.txt", conf_file, tier: 2)
+      # Without --secure tftpd-hpa refuses relative names ("Only absolute
+      # filenames allowed"), so the hint is fetched by its absolute path too.
+      test_local_command('hint file served by absolute path', fetch.call(hint_file), conf_file, tier: 2)
       # The credential file is outside the TFTP directory, served by absolute path
       test_local_command('credential file served by absolute path', fetch.call(conf_file), "username = #{username}", tier: 2) if username
       test_local_command('password served by absolute path', fetch.call(conf_file), "password = #{password}", tier: 2) if password
@@ -103,7 +104,7 @@ class TftpNoChrootFileReadTest < PostProvisionTest
       end
     end
 
-    # TODO tier 3 (exploit): hand-written — attacker VM fetches README.txt by name, parses the absolute path from it, fetches that path over TFTP and checks the password and strings_to_leak
+    # TODO tier 3 (exploit): hand-written — attacker VM fetches the hint by absolute path (directory + /README.txt; relative names are refused without --secure), parses the absolute path from it, fetches that path over TFTP and checks the password and strings_to_leak
   end
 end
 

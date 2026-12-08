@@ -9,7 +9,8 @@
   <description>A tftpd-hpa server that runs without --secure, so it does not confine clients to its TFTP
     directory and takes absolute paths. The TFTP directory holds a README that names the absolute path of a
     backup agent configuration file under the application directory. That file is world-readable and holds a
-    username and password, so anyone who can reach UDP port 69 can read the README, then fetch the
+    username and password, so anyone who can reach UDP port 69 can read the README (requested as
+    README.txt inside the TFTP directory, by absolute path, because without --secure tftpd-hpa accepts only absolute paths), then fetch the
     configuration file by its absolute path. Files that are not world-readable (such as /etc/shadow) stay out
     of reach, because tftpd-hpa serves only o+r files.</description>
 
