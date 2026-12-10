@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<vulnerability xmlns="http://www.github/cliffe/SecGen/vulnerability"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="http://www.github/cliffe/SecGen/vulnerability">
+
+  <name>etcd unauthenticated key-value store leaks secrets</name>
+  <author>SecGen</author>
+  <module_license>MIT</module_license>
+  <description>An etcd key-value store listening on every interface with no authentication and the v2 API enabled. An application's configuration tree (/apps/&lt;app_name&gt;/db/username, /apps/&lt;app_name&gt;/db/password and /apps/&lt;app_name&gt;/flag) is stored in it, so anyone who can reach the client port can list every key with GET /v2/keys/?recursive=true and read the secrets. Layered on the etcd service module: this module appends 0.0.0.0 to its listen_address and true to its enable_v2, then seeds the keys through the v2 API.</description>
+
+  <type>kv_store</type>
+  <privilege>info_leak</privilege>
+  <access>remote</access>
+  <platform>linux</platform>
+  <difficulty>low</difficulty>
+
+  <read_fact>app_name</read_fact>
+  <read_fact>username</read_fact>
+  <read_fact>password</read_fact>
+  <read_fact>strings_to_leak</read_fact>
+  <read_fact>port</read_fact>
+
+  <default_input into="app_name">
+    <value>payroll</value>
+  </default_input>
+
+  <!-- Application database credentials stored in etcd. Wire these to a real
+       account in a scenario to make the leaked password reusable. -->
+  <default_input into="username">
+    <value>appdb</value>
+  </default_input>
+
+  <default_input into="password">
+    <generator type="weak_password_generator"/>
+  </default_input>
+
+  <!-- Stored at /apps/&lt;app_name&gt;/flag (the first), flag_2 and so on. -->
+  <default_input into="strings_to_leak">
+    <generator type="message_generator"/>
+  </default_input>
+
+  <!-- Must equal the etcd service's port. Not forwarded to it: the secgen_test
+       checks the two match. -->
+  <default_input into="port">
+    <value>2379</value>
+  </default_input>
+
+  <reference>https://gcollazo.com/the-security-footgun-in-etcd/</reference>
+  <reference>https://etcd.io/docs/v3.4/op-guide/configuration/</reference>
+  <reference>https://www.rapid7.com/db/modules/auxiliary/scanner/etcd/open_key_scanner/</reference>
+
+  <msf_module>auxiliary/scanner/etcd/open_key_scanner</msf_module>
+
+  <hint>Scan for open ports. etcd's client port is well known.</hint>
+  <hint>etcd's v2 API lists every key in one request, with no login.</hint>
+
+  <!-- etcd 3.4 and /etc/default/etcd are Debian 12 specific, as is the service module. -->
+  <conflict>
+    <module_path>.*bases/(?!debian_bookworm).*</module_path>
+  </conflict>
+
+  <!-- This module must not declare software_name=etcd_kv_server itself, or the
+       requirement self-satisfies and the service is never added. -->
+  <requires_with_params>
+    <service module_path=".*/kv_store/etcd">
+      <input into="listen_address" append="true">
+        <value>0.0.0.0</value>
+      </input>
+      <input into="enable_v2" append="true">
+        <value>true</value>
+      </input>
+    </service>
+  </requires_with_params>
+
+  <CyBOK KA="NS" topic="Network protocols and vulnerability">
+    <keyword>AUTHENTICATION</keyword>
+    <keyword>INFORMATION LEAKAGE</keyword>
+  </CyBOK>
+
+</vulnerability>
