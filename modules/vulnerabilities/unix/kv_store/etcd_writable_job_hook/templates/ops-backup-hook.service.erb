@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup job with etcd-managed pre-hook
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=<%= @job_script %>
