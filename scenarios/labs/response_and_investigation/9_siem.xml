@@ -356,6 +356,10 @@
       <input into="root_password">
         <datastore>spoiler_admin_pass</datastore>
       </input>
+      <!-- clear the build proxy left in /etc/environment: once deployed it is unreachable, and tools that honour http_proxy (playbook.py, curl) fail with "Network is unreachable" -->
+      <input into="remove_proxy_env_vars">
+        <value>true</value>
+      </input>
     </build>
   </system>
 
@@ -471,6 +475,10 @@
     <build type="cleanup">
       <input into="root_password">
         <datastore>spoiler_admin_pass</datastore>
+      </input>
+      <!-- clear the build proxy left in /etc/environment: once deployed it is unreachable, and tools that honour http_proxy (playbook.py, curl) fail with "Network is unreachable" -->
+      <input into="remove_proxy_env_vars">
+        <value>true</value>
       </input>
     </build>
   </system>
