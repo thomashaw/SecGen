@@ -1,8 +1,8 @@
 class hosts::config {
   $secgen_parameters = secgen_functions::get_parameters($::base64_inputs_file)
 
-  # The declared read_fact is 'hostnames'. Older scenarios feed the same list
-  # in as 'hosts', so accept that as a fallback.
+  # The declared read_fact is 'hostnames'. Scenarios outside this repo may
+  # still pass the same list as 'hosts', so accept that as a fallback.
   $hostnames = $secgen_parameters['hostnames'] ? {
     undef   => $secgen_parameters['hosts'],
     default => $secgen_parameters['hostnames'],
