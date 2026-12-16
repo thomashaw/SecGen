@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+
+<scenario xmlns="http://www.github/cliffe/SecGen/scenario"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://www.github/cliffe/SecGen/scenario">
+
+  <name>Test: laravel</name>
+  <author>Thomas Shaw</author>
+  <description>Single-VM test scenario for the laravel service: a Debian 12 server on a public (DHCP) network running the default Laravel 12 application on Apache and PHP 8.2 (php8.2-fpm), with a MySQL (MariaDB) database, as a development workspace owned by a student account. Used to exercise the module's secgen_test via the Proxmox QEMU Guest Agent testing pipeline.</description>
+
+  <type>test</type>
+
+  <system>
+    <system_name>laravel_server</system_name>
+    <base platform="linux" distro="Debian 12" type="server"/>
+
+    <input into_datastore="student_username">
+      <value>student</value>
+    </input>
+
+    <input into_datastore="accounts">
+      <generator type="account">
+        <input into="username">
+          <datastore>student_username</datastore>
+        </input>
+        <input into="password">
+          <generator type="medium_password_generator"/>
+        </input>
+        <input into="super_user">
+          <value>false</value>
+        </input>
+      </generator>
+    </input>
+
+    <utility module_path=".*/parameterised_accounts">
+      <input into="accounts">
+        <datastore>accounts</datastore>
+      </input>
+    </utility>
+
+    <service module_path=".*/http/laravel">
+      <input into="owner">
+        <datastore>student_username</datastore>
+      </input>
+    </service>
+
+    <network type="public_network"/>
+
+    <input into_datastore="spoiler_admin_pass">
+      <generator type="strong_password_generator"/>
+    </input>
+    <build type="cleanup">
+      <input into="root_password">
+        <datastore>spoiler_admin_pass</datastore>
+      </input>
+    </build>
+  </system>
+
+</scenario>
