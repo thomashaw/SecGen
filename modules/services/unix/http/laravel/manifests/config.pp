@@ -1,8 +1,8 @@
 # == Class: laravel::config
 #
 # Creates the app's MySQL database and user, writes the app name, environment
-# and database settings into .env, runs the migrations, and sets ownership: the
-# optional owner account gets the project tree, www-data the writable paths.
+# and database settings into .env, runs the migrations and hands the writable
+# paths (storage/, bootstrap/cache/) to www-data.
 class laravel::config {
   $secgen_parameters = secgen_functions::get_parameters($::base64_inputs_file)
   $app_name    = $secgen_parameters['app_name'][0]
@@ -10,13 +10,7 @@ class laravel::config {
   $db_username = $secgen_parameters['db_username'][0]
   $db_password = $secgen_parameters['db_password'][0]
   $debug       = str2bool($secgen_parameters['debug'][0])
-  $owner_raw   = $secgen_parameters['owner']
-  $owner       = ($owner_raw != undef and $owner_raw[0] != undef and $owner_raw[0] != '') ? {
-    true    => $owner_raw[0],
-    default => undef,
-  }
-  $app_env   = $debug ? { true => 'local', default => 'production' }
-  $app_debug = $debug ? { true => 'true', default => 'false' }
+  $app_debug   = $debug ? { true => 'true', default => 'false' }
 
   $app_dir = '/var/www/laravel'
   $env_file = "${app_dir}/.env"
@@ -34,7 +28,7 @@ class laravel::config {
   # backslash, double quote and dollar escaped for phpdotenv.
   $env_settings = {
     'APP_NAME'       => $app_name,
-    'APP_ENV'        => $app_env,
+    'APP_ENV'        => 'local',
     'APP_DEBUG'      => $app_debug,
     'DB_CONNECTION'  => 'mysql',
     'DB_HOST'        => 'localhost',
@@ -66,19 +60,8 @@ class laravel::config {
     require   => Mysql::Db[$db_name],
   }
 
-  if $owner {
-    # The owner develops the app; PHP runs as the owner too (see laravel::apache),
-    # so the owner can write everything the app writes and vice versa.
-    exec { 'laravel: owner owns the project':
-      command  => "chown -R ${owner}: ${app_dir}",
-      provider => shell,
-      unless   => "test -z \"$(find ${app_dir} ! -user ${owner} -print -quit)\"",
-      require  => Exec['laravel: migrate'],
-    }
-  } else {
-    exec { 'laravel: www-data owns storage and cache':
-      command => "chown -R www-data:www-data ${app_dir}/storage ${app_dir}/bootstrap/cache",
-      require => Exec['laravel: migrate'],
-    }
+  exec { 'laravel: www-data owns storage and cache':
+    command => "chown -R www-data:www-data ${app_dir}/storage ${app_dir}/bootstrap/cache",
+    require => Exec['laravel: migrate'],
   }
 }

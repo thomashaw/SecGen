@@ -6,7 +6,7 @@
 
   <name>Test: laravel</name>
   <author>Thomas Shaw</author>
-  <description>Single-VM test scenario for the laravel service: a Debian 12 server on a public (DHCP) network running the default Laravel 12 application on Apache and PHP 8.2 (php8.2-fpm), with a MySQL (MariaDB) database, as a development workspace owned by a student account. Used to exercise the module's secgen_test via the Proxmox QEMU Guest Agent testing pipeline.</description>
+  <description>Single-VM test scenario for the laravel service: a Debian 12 server on a public (DHCP) network running the default Laravel 12 application on Apache and PHP 8.2 (php8.2-fpm), with a MySQL (MariaDB) database, as a development workspace (debug off). Used to exercise the module's secgen_test via the Proxmox QEMU Guest Agent testing pipeline.</description>
 
   <type>test</type>
 
@@ -14,35 +14,7 @@
     <system_name>laravel_server</system_name>
     <base platform="linux" distro="Debian 12" type="server"/>
 
-    <input into_datastore="student_username">
-      <value>student</value>
-    </input>
-
-    <input into_datastore="accounts">
-      <generator type="account">
-        <input into="username">
-          <datastore>student_username</datastore>
-        </input>
-        <input into="password">
-          <generator type="medium_password_generator"/>
-        </input>
-        <input into="super_user">
-          <value>false</value>
-        </input>
-      </generator>
-    </input>
-
-    <utility module_path=".*/parameterised_accounts">
-      <input into="accounts">
-        <datastore>accounts</datastore>
-      </input>
-    </utility>
-
-    <service module_path=".*/http/laravel">
-      <input into="owner">
-        <datastore>student_username</datastore>
-      </input>
-    </service>
+    <service module_path=".*/http/laravel"/>
 
     <network type="public_network"/>
 

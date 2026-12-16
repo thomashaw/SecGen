@@ -14,11 +14,8 @@
     developer. Laravel 12 is the newest release that runs on Debian 12's PHP 8.2.
     A database and a user with full rights on it are created, the project's .env
     points at them, and the default migrations (users, sessions, cache, jobs) are
-    run. debug (default true, Laravel's own default) selects APP_ENV=local and
-    APP_DEBUG=true, or production with debug off. owner (optional) names an
-    existing account that is given the project tree; PHP-FPM then serves the app
-    from a pool running as that account, so a developer logged in as it can edit
-    the code, run artisan and share storage/ with the web app.</description>
+    run. APP_ENV is local; debug (default false) sets
+    APP_DEBUG, which a developer can turn on in .env.</description>
 
   <type>http</type>
   <type>webapp</type>
@@ -30,7 +27,6 @@
   <read_fact>db_username</read_fact>
   <read_fact>db_password</read_fact>
   <read_fact>debug</read_fact>
-  <read_fact>owner</read_fact>
 
   <default_input into="port">
     <value>80</value>
@@ -48,11 +44,7 @@
     <generator type="strong_password_generator"/>
   </default_input>
   <default_input into="debug">
-    <value>true</value>
-  </default_input>
-  <!-- empty: the project stays owned by root -->
-  <default_input into="owner">
-    <value></value>
+    <value>false</value>
   </default_input>
 
   <reference>https://laravel.com/docs/12.x/installation</reference>
@@ -67,10 +59,10 @@
   </conflict>
 
   <requires>
-    <software_name>apache</software_name>
+    <module_path>modules/services/unix/http/apache</module_path>
   </requires>
   <requires>
-    <software_name>mysql</software_name>
+    <module_path>modules/services/unix/database/mysql</module_path>
   </requires>
   <requires>
     <module_path>.*utilities/unix/languages/php82_patched.*</module_path>
