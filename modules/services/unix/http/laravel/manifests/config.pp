@@ -67,15 +67,13 @@ class laravel::config {
   }
 
   if $owner {
-    # The owner edits the project; www-data (its group) can still write storage/
-    # and bootstrap/cache/, and new files there keep the group (setgid dirs).
-    exec { 'laravel: owner joins www-data':
-      command => "usermod -a -G www-data ${owner}",
-      unless  => "id -nG ${owner} | grep -qw www-data",
-    }
-    -> exec { 'laravel: owner owns the project':
-      command => "chown -R ${owner}:www-data ${app_dir} && chmod -R g+rwX ${app_dir}/storage ${app_dir}/bootstrap/cache && find ${app_dir}/storage ${app_dir}/bootstrap/cache -type d -exec chmod g+s {} +",
-      require => Exec['laravel: migrate'],
+    # The owner develops the app; PHP runs as the owner too (see laravel::apache),
+    # so the owner can write everything the app writes and vice versa.
+    exec { 'laravel: owner owns the project':
+      command  => "chown -R ${owner}: ${app_dir}",
+      provider => shell,
+      unless   => "test -z \"$(find ${app_dir} ! -user ${owner} -print -quit)\"",
+      require  => Exec['laravel: migrate'],
     }
   } else {
     exec { 'laravel: www-data owns storage and cache':

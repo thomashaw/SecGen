@@ -16,9 +16,9 @@
     points at them, and the default migrations (users, sessions, cache, jobs) are
     run. debug (default true, Laravel's own default) selects APP_ENV=local and
     APP_DEBUG=true, or production with debug off. owner (optional) names an
-    existing account that is given the project tree and added to the www-data
-    group, with storage/ and bootstrap/cache/ group-writable, so it can edit the
-    app the web server runs.</description>
+    existing account that is given the project tree; PHP-FPM then serves the app
+    from a pool running as that account, so a developer logged in as it can edit
+    the code, run artisan and share storage/ with the web app.</description>
 
   <type>http</type>
   <type>webapp</type>

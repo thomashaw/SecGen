@@ -6,7 +6,8 @@ require_relative '../../../../../lib/post_provision_test'
 # Every read_fact is checked: port (service up, vhost answers), app_name (the
 # welcome page title), db_name/db_username/db_password (.env holds them and
 # that account can read the app's tables in that database), debug (APP_ENV and
-# APP_DEBUG in .env) and owner (owns the project, can write it and run artisan).
+# APP_DEBUG in .env) and owner (owns the project, PHP runs as it, and it can
+# edit the app and run artisan).
 class LaravelTest < PostProvisionTest
   APP_DIR = '/var/www/laravel'.freeze
 
@@ -42,6 +43,7 @@ class LaravelTest < PostProvisionTest
     @db_password = self.json_inputs['db_password']&.first.to_s
     debug        = input('debug', 'true') == 'true'
     owner        = input('owner', nil)
+    php_user     = owner || 'www-data' # the account PHP-FPM serves the app as
 
     add_evidence('laravel .env (no secrets)', "grep -E '^(APP_NAME|APP_ENV|APP_DEBUG|DB_CONNECTION|DB_HOST|DB_DATABASE|DB_USERNAME)=' #{APP_DIR}/.env")
     add_evidence('laravel log tail', "tail -n 40 #{APP_DIR}/storage/logs/laravel.log 2>&1")
@@ -62,19 +64,23 @@ class LaravelTest < PostProvisionTest
       test_local_command("APP_DEBUG=#{app_debug} (debug=#{debug})", "grep -x 'APP_DEBUG=\"#{app_debug}\"' #{APP_DIR}/.env", 'APP_DEBUG')
       if owner
         test_local_command("#{owner} owns the project", "stat -c %U #{APP_DIR}/app/Models/User.php", owner)
-        test_local_command("#{owner} is in www-data", "id -nG #{Shellwords.escape(owner)}", 'www-data')
+        test_local_command('laravel FPM pool runs as the owner', "grep -x 'user = #{owner}' /etc/php/8.2/fpm/pool.d/laravel.conf", owner)
       end
-      test_local_command('storage writable by www-data',
-                         "runuser -u www-data -- test -w #{APP_DIR}/storage/logs && echo writable", 'writable')
+      test_local_command("storage writable by #{php_user}",
+                         "runuser -u #{php_user} -- test -w #{APP_DIR}/storage/logs && echo writable", 'writable')
     end
 
     tier(2) do
       test_local_command('php8.2-fpm running', 'systemctl is-active php8.2-fpm', 'active')
-      test_local_command('artisan runs as www-data (Laravel 12)',
-                         "cd #{APP_DIR} && php artisan --version", 'Laravel Framework 12.', user: 'www-data')
+      test_local_command("artisan runs as #{php_user} (Laravel 12)",
+                         "cd #{APP_DIR} && php artisan --version", 'Laravel Framework 12.', user: php_user)
       test_service_up
       test_http('/', match: "<title>#{blade_escape(app_name)}</title>", label: 'welcome page shows app_name')
       if owner
+        test_local_command("PHP workers run as #{owner}", "ps -o user= -C php-fpm8.2 | sort -u", owner)
+        # the page requests above logged/cached through the app: those files are the owner's
+        test_local_command("app writes storage/ as #{owner}",
+                           "find #{APP_DIR}/storage/framework -type f ! -name .gitignore -newer #{APP_DIR}/artisan -printf '%u\\n' | sort -u", owner)
         # the developer can change the app and run artisan against the database
         test_command_succeeds("#{owner} can edit routes/web.php", "test -w #{APP_DIR}/routes/web.php", user: owner)
         test_local_command("#{owner} runs artisan against MySQL", "cd #{APP_DIR} && php artisan migrate:status 2>&1", 'create_users_table', user: owner)
