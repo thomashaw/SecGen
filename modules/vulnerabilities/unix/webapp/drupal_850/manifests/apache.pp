@@ -7,7 +7,7 @@ class drupal_850::apache {
 
   # Self-contained Apache (plain apt + config, no puppetlabs-apache) so the
   # module does not depend on the stretch-era apache_*_compatible service. .php
-  # is handed to php7_patched's php-fpm (127.0.0.1:9000) over FastCGI, and
+  # is handed to the php7 utility's php7.4-fpm (127.0.0.1:9000) over FastCGI, and
   # Drupal's .htaccess rewrites are enabled for clean URLs.
   ensure_packages(['apache2'])
 

@@ -6,7 +6,7 @@ class gitlist_040::apache {
   Exec { path => ['/bin', '/usr/bin', '/usr/local/bin', '/sbin', '/usr/sbin'] }
 
   # Self-contained Apache (no puppetlabs-apache / apache_*_compatible). .php is
-  # handed to php7_patched's php-fpm (127.0.0.1:9000); mod_rewrite + .htaccess
+  # handed to the php7 utility's php7.4-fpm (127.0.0.1:9000); mod_rewrite + .htaccess
   # (AllowOverride All) give GitList its pretty-URL routing.
   #
   # Serve GitList from the /gitlist/ subdirectory, not the vhost root (as in

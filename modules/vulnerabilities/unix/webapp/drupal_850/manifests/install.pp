@@ -1,7 +1,7 @@
 class drupal_850::install {
     Exec { path => ['/bin', '/usr/bin', '/sbin', '/usr/sbin']}
 
-    # PHP comes from the php7_patched utility (php-fpm on 127.0.0.1:9000).
+    # PHP comes from the php7 utility (php7.4-fpm on 127.0.0.1:9000).
     # The database is packaged MariaDB (creates the mysql user, auto-starts);
     # Drupalgeddon2 is an application vuln, so the DB engine is not the subject.
     ensure_packages(['mariadb-server'])

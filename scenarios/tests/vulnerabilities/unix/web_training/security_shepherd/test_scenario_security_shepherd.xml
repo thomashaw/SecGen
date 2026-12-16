@@ -11,7 +11,7 @@
 
   <system>
     <system_name>security_shepherd_target</system_name>
-    <base module_path="modules/bases/debian_buster_desktop_kde"/>
+    <base platform="linux" distro="Debian 12" type="desktop"/>
 <input into_datastore="IP_addresses">
   <network_ip system="security_shepherd_target"/>
   <network_ip system="attacker"/>

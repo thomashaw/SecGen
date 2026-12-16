@@ -30,7 +30,7 @@ class gitlist_040::install {
 
   # Fix PHP 7.2+ incompatibility: Gitter uses 'Object' as a class name, which
   # PHP 7.2+ reserves. Rename it to 'GitObject' across all vendor files and
-  # the Composer autoloader classmap; restart php7-patched-fpm to flush OPcache.
+  # the Composer autoloader classmap; restart php7.4-fpm to flush OPcache.
   # Without this fix exploit/multi/http/gitlist_arg_injection aborts on the tree
   # enumeration step ("No files found in repos") because the /tree/ endpoint
   # raises a PHP Fatal Error.
@@ -47,8 +47,8 @@ class gitlist_040::install {
     require => File['/var/www/gitlist/fix-gitter-php7.sh'],
   }
 
-  exec { 'restart-php7-patched-fpm-after-php7-fix':
-    command     => 'systemctl restart php7-patched-fpm',
+  exec { 'restart-php7.4-fpm-after-php7-fix':
+    command     => 'systemctl restart php7.4-fpm',
     refreshonly => true,
     subscribe   => Exec['fix-gitter-php7-compat'],
   }

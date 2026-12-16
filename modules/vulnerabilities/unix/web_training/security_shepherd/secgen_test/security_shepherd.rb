@@ -13,7 +13,16 @@ class SecurityShepherdTest < PostProvisionTest
   def test_module
     super
     tier(1) do
-      test_local_command('tomcat9 installed', 'dpkg -l tomcat9 | grep -E "^ii"', 'tomcat9')
+      # Tomcat 9 comes from the upstream tarball (CATALINA_HOME /opt/tomcat9,
+      # CATALINA_BASE /var/lib/tomcat9), run by the module's tomcat9 unit.
+      test_local_command('tomcat9 installed under /opt/tomcat9',
+                         'grep -o "Apache Tomcat Version 9\\.[0-9.]*" /opt/tomcat9/RELEASE-NOTES | head -1',
+                         'Apache Tomcat Version 9.')
+      test_local_command('tomcat9 unit enabled', 'systemctl is-enabled tomcat9', 'enabled')
+      test_local_command('tomcat9 runs as tomcat on Java 17',
+                         'ps -o user=,args= -C java | grep catalina.base=/var/lib/tomcat9 | ' \
+                         'awk \'{print $1, $2}\'',
+                         'tomcat /usr/lib/jvm/java-17-openjdk')
       test_local_command('shepherd ROOT deployed', 'test -d /var/lib/tomcat9/webapps/ROOT/admin && echo ok', 'ok')
       # Its MariaDB settings are a conf.d drop-in; the mysql module's my.cnf
       # (with skip-ssl) must survive alongside it.

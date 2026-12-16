@@ -14,7 +14,7 @@ Virtual machines for the Break Escape SAFETYNET mission 5 narrative experience. 
 ## Included Systems
 
 **qdc_research_server** (172.16.0.2)
-- Debian 10 desktop system
+- Debian 12 desktop system
 - Hosts QDC's Bludit-based research portal, with a mismanaged admin account and a vulnerable authenticated image-upload path
 - Contains a manager account used as the insider's exfiltration staging point, and a root-level cache of the operation's authorisation paperwork
 - Intelligence: leaked admin credentials, a manager-level data package manifest, and The Architect's signed deployment authorisation with a casualty projection
@@ -123,7 +123,7 @@ These VMs are provisioned by the Break Escape game engine via SecGen integration
 
   <system>
     <system_name>qdc_research_server</system_name>
-    <base distro="Debian 10" type="desktop" name="KDE"/>
+    <base distro="Debian 12" type="desktop" name="KDE"/>
 
     <!-- Immersion: the research portal must read as Quantum Dynamics Corporation, the
          Home Office quantum-crypto contractor near Cambridge the player is sent into,

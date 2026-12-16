@@ -1,7 +1,11 @@
 # == Class: php7::install
 #
 # Installs PHP 7.4 from the deb.sury.org third-party apt repository and makes
-# it the default `php` CLI binary.
+# it the default `php` CLI binary. Apps get PHP either through mod_php
+# (libapache2-mod-php7.4; `a2enmod php7.4`) or through PHP-FPM, whose www pool
+# listens on 127.0.0.1:9000 (Apache: proxy_fcgi + SetHandler
+# "proxy:fcgi://127.0.0.1:9000"). Sury's 7.4 builds carry the php2shell fix
+# (CVE-2026-109618/109619) from 1:7.4.33-31.
 
 class php7::install {
 
@@ -35,6 +39,13 @@ class php7::install {
     'php7.4-xml',
     'php7.4-zip',
     'php7.4-gd',
+    'php7.4-json',
+    'php7.4-mysql',
+    'php7.4-sqlite3',
+    'php7.4-intl',
+    'php7.4-readline',
+    'php7.4-opcache',
+    'php7.4-fpm',
     'libapache2-mod-php7.4',
   ]:
     ensure => installed,
@@ -44,5 +55,18 @@ class php7::install {
     command => '/usr/bin/update-alternatives --set php /usr/bin/php7.4',
     unless  => '/usr/bin/test "$(readlink -f /usr/bin/php)" = "/usr/bin/php7.4"',
     provider => shell,  # needs a shell for $(...)
+  }
+
+  # The Debian pool listens on a unix socket; the FPM apps (bludit, drupal,
+  # gitlist) proxy to TCP 127.0.0.1:9000, so move the www pool there.
+  file_line { 'php7.4-fpm www pool listens on 127.0.0.1:9000':
+    path    => '/etc/php/7.4/fpm/pool.d/www.conf',
+    line    => 'listen = 127.0.0.1:9000',
+    match   => '^listen\s*=',
+    require => Package['php7.4-fpm'],
+  }
+  ~> service { 'php7.4-fpm':
+    ensure => running,
+    enable => true,
   }
 }

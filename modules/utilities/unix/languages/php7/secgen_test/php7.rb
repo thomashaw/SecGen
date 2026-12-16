@@ -1,6 +1,9 @@
 require_relative '../../../../../lib/post_provision_test'
 
 class Php7Test < PostProvisionTest
+  # Sury's first 7.4 build with the php2shell backport (CVE-2026-109618/109619).
+  PHP2SHELL_FIXED_IN = '1:7.4.33-31'.freeze
+
   def initialize
     self.module_name = 'php7'
     self.module_path = get_module_path(__FILE__)
@@ -14,11 +17,18 @@ class Php7Test < PostProvisionTest
       test_local_command('php7.4 installed?', 'dpkg -l php7.4-cli | grep -E "^ii"', 'php7.4-cli')
       test_local_command('sury repo configured?', 'test -f /etc/apt/sources.list.d/php7-sury.list && echo ok', 'ok')
       test_local_command('sury apt key present', 'test -s /etc/apt/trusted.gpg.d/php7-sury.gpg && echo ok', 'ok')
-      %w[php7.4 php7.4-common php7.4-mbstring php7.4-curl php7.4-xml php7.4-zip php7.4-gd libapache2-mod-php7.4].each do |pkg|
+      %w[php7.4 php7.4-common php7.4-mbstring php7.4-curl php7.4-xml php7.4-zip php7.4-gd php7.4-json
+         php7.4-mysql php7.4-sqlite3 php7.4-intl php7.4-readline php7.4-opcache php7.4-fpm
+         libapache2-mod-php7.4].each do |pkg|
         test_local_command("#{pkg} installed?", "dpkg -l #{pkg} | grep -E '^ii'", pkg)
       end
       test_local_command('apache php 7.4 handler module present', 'test -f /usr/lib/apache2/modules/libphp7.4.so && echo ok', 'ok')
       test_local_command('php CLI alternative points at 7.4', 'readlink -f /usr/bin/php', '/usr/bin/php7.4')
+      test_local_command('fpm www pool listens on 127.0.0.1:9000',
+                         'grep -E "^listen\\s*=" /etc/php/7.4/fpm/pool.d/www.conf', '127.0.0.1:9000')
+      test_local_command('php2shell fix present (Sury >= 7.4.33-31)',
+                         "v=$(dpkg-query -W -f='${Version}' php7.4-common); " \
+                         "dpkg --compare-versions \"$v\" ge '#{PHP2SHELL_FIXED_IN}~' && echo \"FIXED $v\"", 'FIXED')
     end
     tier(2) do
       test_command_succeeds('php7.4 version', 'php7.4 --version')
@@ -28,6 +38,11 @@ class Php7Test < PostProvisionTest
         test_local_command("php extension #{ext} loaded", "php -m | grep -ix #{ext}", ext, user: 'nobody')
       end
       test_local_command('php runs code using mbstring', 'php -r "echo mb_strtoupper(\'hello-php\');"', 'HELLO-PHP', user: 'nobody')
+      %w[mysqli pdo_mysql pdo_sqlite intl json].each do |ext|
+        test_local_command("php extension #{ext} loaded", "php -m | grep -ix #{ext}", ext, user: 'nobody')
+      end
+      test_command_succeeds('php7.4-fpm service active', 'systemctl is-active php7.4-fpm')
+      test_local_command('php7.4-fpm listening on 127.0.0.1:9000', 'ss -ltn', '127.0.0.1:9000')
     end
   end
 end

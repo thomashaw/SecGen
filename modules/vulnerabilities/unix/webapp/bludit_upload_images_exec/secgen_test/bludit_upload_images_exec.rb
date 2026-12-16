@@ -1,12 +1,13 @@
 require_relative '../../../../../lib/post_provision_test'
 
-# Bludit 3.9.2 (CVE-2019-16113) on patched PHP 7.4 (php7_patched).
+# Bludit 3.9.2 (CVE-2019-16113) on PHP 7.4 from Sury (php7 utility).
 # tier 2 proves Bludit serves via Apache -> php-fpm and that the php2shell fix
 # is present, so only CVE-2019-16113 (authenticated image upload RCE) is
 # exploitable. tier 3 runs the MSF module from an attacker VM using the
 # known_username/known_password inputs; with no attacker sibling it SKIPs.
 class BluditTest < PostProvisionTest
-  FIX_COMMIT = '712e60f9edfd03f0960fc4fc3c2c375f42b90aa2'.freeze
+  # Sury's first php7.4 build with the php2shell backport (CVE-2026-109618/109619).
+  PHP2SHELL_FIXED_IN = '1:7.4.33-31'.freeze
   DOCROOT    = '/var/www/bludit-3-9-2'.freeze
 
   def initialize
@@ -21,7 +22,7 @@ class BluditTest < PostProvisionTest
     tier(1) do
       test_local_command('bludit docroot exists', "test -d #{DOCROOT} && echo ok", 'ok')
       test_local_command('apache2 installed', 'dpkg -l apache2 | grep -E "^ii"', 'apache2')
-      test_local_command('patched php present', 'test -x /opt/php-7.4-patched/bin/php && echo ok', 'ok')
+      test_local_command('php7.4-fpm installed', 'dpkg -l php7.4-fpm | grep -E "^ii"', 'php7.4-fpm')
     end
 
     tier(2) do
@@ -32,8 +33,9 @@ class BluditTest < PostProvisionTest
       test_local_command('bludit serves (Apache+php-fpm)',
                          "for i in $(seq 1 15); do curl -s http://127.0.0.1:#{self.port}/ | grep -q 'content=\"Bludit\"' && { echo SERVED_BLUDIT; break; }; sleep 2; done",
                          'SERVED_BLUDIT')
-      test_local_command('php2shell fix present (CVE-2026-109618/109619)',
-                         'cat /opt/php-7.4-patched/PHP2SHELL_FIX_COMMIT', FIX_COMMIT)
+      test_local_command('php2shell fix present (Sury php7.4 >= 7.4.33-31)',
+                         "v=$(dpkg-query -W -f='${Version}' php7.4-common); " \
+                         "dpkg --compare-versions \"$v\" ge '#{PHP2SHELL_FIXED_IN}~' && echo \"FIXED $v\"", 'FIXED')
     end
 
     tier(3) do

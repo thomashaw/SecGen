@@ -6,12 +6,12 @@ class drupal_850::configure {
 
   Exec { path => ['/bin', '/usr/bin','/sbin','/usr/sbin']}
 
-  # PHP is served by php7_patched's php-fpm (wired into Apache in apache.pp).
+  # PHP is served by the php7 utility's php7.4-fpm (wired into Apache in apache.pp).
   # The database is packaged MariaDB, installed and running by this point.
 
   # Drupal configuration using pre-setup files (full config can't be done via
   # the CLI). settings.php ships pointing at 'localhost'; force TCP 127.0.0.1 so
-  # php7_patched's mysqlnd reaches MariaDB regardless of socket path.
+  # php7.4-mysql (mysqlnd) reaches MariaDB regardless of socket path.
   exec {'extract-drupal-setup':
     command => 'tar -xzf /usr/local/src/drupal_pre_setup.tar.gz -C /',
   } ->

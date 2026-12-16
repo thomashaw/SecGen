@@ -6,13 +6,13 @@
 
   <name>Test: bludit_upload_images_exec</name>
   <author>Thomas Shaw</author>
-  <description>Two-VM scenario that deploys Bludit 3.9.2 (CVE-2019-16113) on a Debian 10 Buster target running patched PHP 7.4 (php7_patched), with a Kali attacker on the same private network. Used to exercise the module's secgen_test (tiers 1-3) via the Proxmox QEMU Guest Agent testing pipeline.</description>
+  <description>Two-VM scenario that deploys Bludit 3.9.2 (CVE-2019-16113) on a Debian 12 Bookworm target running PHP 7.4 from Sury (the php7 utility, php2shell fixed), with a Kali attacker on the same private network. Used to exercise the module's secgen_test (tiers 1-3) via the Proxmox QEMU Guest Agent testing pipeline.</description>
 
   <type>test</type>
 
   <system>
     <system_name>bludit_target</system_name>
-    <base platform="linux" distro="Debian 10" type="desktop"/>
+    <base platform="linux" distro="Debian 12" type="desktop"/>
 
     <input into_datastore="IP_addresses">
       <network_ip system="bludit_target"/>
