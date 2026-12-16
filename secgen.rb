@@ -8,6 +8,7 @@ require 'nokogiri'
 
 require_relative 'lib/helpers/constants.rb'
 require_relative 'lib/helpers/print.rb'
+require_relative 'lib/helpers/options_file.rb'
 require_relative 'lib/helpers/gem_exec.rb'
 require_relative 'lib/helpers/ovirt.rb'
 require_relative 'lib/helpers/proxmox.rb'
@@ -102,7 +103,8 @@ def usage
    LLM OPTIONS:
    --llm-api-key [key]: API key for the local LLM gateway, given to modules of type llm_api_key (e.g. llm_relay)
        as the fact llm_api_key at provision time. Not written to the project: the Vagrantfile reads it from
-       SECGEN_LLM_API_KEY. Keep it in a --read-options file, not on the command line.
+       SECGEN_LLM_API_KEY. Not needed when the key is already in this checkout's options file, which is
+       read automatically. Keep it in a file of that kind, never on the command line.
 
    COMMANDS:
    run, r: Builds project and then builds the VMs
@@ -982,6 +984,14 @@ opts.each do |opt, arg|
     usage
     exit 1
   end
+end
+
+# The LLM API key reached a build only when the caller remembered to pass --llm-api-key, which is how a class
+# ended up on a relay carrying no key at all. Fall back to the same options file the scripts/ helpers read, so a
+# direct secgen.rb run picks the key up exactly as scripts/secgen-dev-run does.
+if ENV['SECGEN_LLM_API_KEY'].to_s.empty? && (llm_key = OptionsFile.read('--llm-api-key'))
+  Print.info "LLM API key : ******** (read from #{OptionsFile.path_with('--llm-api-key')})"
+  ENV['SECGEN_LLM_API_KEY'] = llm_key
 end
 
 # at least one command

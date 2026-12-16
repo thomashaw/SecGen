@@ -1,6 +1,7 @@
 require 'erb'
 require_relative '../helpers/constants.rb'
 require_relative '../helpers/network.rb'
+require_relative '../helpers/options_file.rb'
 require_relative 'xml_scenario_generator.rb'
 require_relative 'xml_marker_generator.rb'
 require_relative 'xml_cybok_generator.rb'
@@ -272,7 +273,9 @@ class ProjectFilesCreator
   end
 
   # A module of type llm_api_key (the LLM relay) is handed secgen.rb's llm-api-key option through the environment, so
-  # the key is never written into the project. Without one, a relay that was meant to carry it provisions with no
+  # the key is never written into the project. secgen.rb takes that option from the checkout's options file when it
+  # is not passed, so this fires only when the key is nowhere SecGen looks. Without one, a relay meant to carry it
+  # provisions with no
   # Authorization header at all: the VMs look healthy and then answer every client 401 from the gateway, which nobody
   # finds out until a class tries to use them. Stop before any VM is built. A relay deployed to forward the client's
   # own header (require_api_key false) needs no key.
@@ -287,10 +290,12 @@ class ProjectFilesCreator
     end
     return if needs_key.empty?
 
+    searched = OptionsFile.candidates.select { |file| File.file?(file) }
+    looked_in = searched.empty? ? 'no options file to read it from' : "no llm-api-key option in #{searched.join(' or ')}"
     message = "#{needs_key.map(&:name).join(', ')}: the LLM relay on this system requires an API key and none was " \
-              'given, so every client using the relay would be unauthorised. Pass one with --llm-api-key (keep it ' \
-              'in a --read-options file, not on the command line; scripts/secgen-dev-run reads it from there), or ' \
-              "set the relay's require_api_key input to false to forward the client's own Authorization header."
+              "given (#{looked_in}), so every client using the relay would be unauthorised. Add an llm-api-key " \
+              'option to one of those files, or to a new one of your own at ~/.config/secgen/secgen.conf, or set ' \
+              "the relay's require_api_key input to false to forward the client's own Authorization header."
     if @options[:project_only]
       Print.warn message
     else
