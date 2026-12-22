@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+
+<vulnerability xmlns="http://www.github/cliffe/SecGen/vulnerability"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="http://www.github/cliffe/SecGen/vulnerability">
+  <name>TFTP Upload into a Root Cron Hook Directory</name>
+  <author>SecGen Pipeline</author>
+  <module_license>MIT</module_license>
+  <description>Exposes the tftpd-hpa TFTP server on every interface with uploads enabled, and gives it a subdirectory (firmware by default) that a root cron job trusts. Every minute the job runs a script with a fixed name (post-update.sh by default) from that subdirectory, if one is present, "to apply firmware staged by the network team", then removes it. Anyone who can reach UDP port 69 can upload that script and have it run as root. A note in the served directory, at a file name from the stock TFTP brute-force wordlists (chosen by the tftp_default_file generator), hints at the convention. The flag is in a root-only file under /root. The exposure is set on the tftpd-hpa service through requires_with_params (the address and allow_create inputs are shared, so this module appends to them); this module never edits /etc/default/tftpd-hpa.</description>
+
+  <type>tftp</type>
+  <type>cron_privilege_escalation</type>
+  <privilege>root_rwx</privilege>
+  <access>remote</access>
+  <platform>linux</platform>
+  <difficulty>low</difficulty>
+
+  <read_fact>upload_subdir</read_fact>
+  <read_fact>hook_name</read_fact>
+  <read_fact>directory</read_fact>
+  <read_fact>hint_filename</read_fact>
+  <read_fact>strings_to_leak</read_fact>
+  <read_fact>leaked_filenames</read_fact>
+
+  <!-- Subdirectory of the served directory that uploads land in and the cron job runs from. -->
+  <default_input into="upload_subdir">
+    <value>firmware</value>
+  </default_input>
+
+  <!-- The fixed script name the cron job runs when it finds it in upload_subdir. -->
+  <default_input into="hook_name">
+    <value>post-update.sh</value>
+  </default_input>
+
+  <!-- Must equal the tftpd_hpa service's own directory (owned there); the test checks they match. -->
+  <default_input into="directory">
+    <value>/srv/tftp</value>
+  </default_input>
+
+  <!-- Name of the note that tells the student where to stage the hook. TFTP cannot list
+       files, so it must be a name the stock wordlists (Metasploit tftpbrute, nmap
+       tftp-enum) try; the test checks it is in Metasploit's list. A plain file name. -->
+  <default_input into="hint_filename">
+    <generator type="tftp_filename_generator"/>
+  </default_input>
+
+  <!-- The flag, root-only in /root. -->
+  <default_input into="strings_to_leak">
+    <generator type="flag_generator"/>
+  </default_input>
+  <default_input into="leaked_filenames">
+    <generator type="filename_generator"/>
+  </default_input>
+
+  <!--optional details-->
+  <reference>https://www.rfc-editor.org/rfc/rfc1350</reference>
+  <reference>https://www.rapid7.com/db/modules/auxiliary/admin/tftp/tftp_transfer_util</reference>
+  <!-- No <software_name>: this module installs none of its own and misconfigures the
+       tftpd-hpa service it requires. Declaring one would let the resolver treat it as
+       satisfying its own requirement. -->
+
+  <!--optional hints-->
+  <hint>TFTP cannot list files, so brute-force common device file names. One of them is a note about a staging folder, and the server accepts uploads.</hint>
+  <solution>Find the note with a TFTP file-name scan using the stock wordlist (for example Metasploit's scanner/tftp/tftpbrute) and download it, upload a script named post-update.sh into the firmware folder, and wait for the minutely root job to run it (for example copy the flag from /root into the served directory, then fetch it).</solution>
+
+  <!-- tftpd-hpa listens on loopback and refuses uploads by default. address and
+       allow_create are shared inputs: this module appends, the most permissive value wins. -->
+  <requires_with_params>
+    <service module_path=".*/tftpd_hpa">
+      <input into="address" append="true">
+        <value>0.0.0.0:69</value>
+      </input>
+      <input into="allow_create" append="true">
+        <value>true</value>
+      </input>
+    </service>
+  </requires_with_params>
+
+  <CyBOK KA="AAA" topic="Authorisation">
+    <keyword>access control</keyword>
+    <keyword>Elevated privileges</keyword>
+    <keyword>Vulnerabilities and attacks on access control misconfigurations</keyword>
+  </CyBOK>
+  <CyBOK KA="NS" topic="PENETRATION TESTING">
+    <keyword>PENETRATION TESTING - ACTIVE PENETRATION</keyword>
+  </CyBOK>
+  <CyBOK KA="OSV" topic="Primitives for Isolation and Mediation">
+    <keyword>Access controls and operating systems</keyword>
+  </CyBOK>
+
+</vulnerability>
