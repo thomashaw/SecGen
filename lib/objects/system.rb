@@ -517,6 +517,12 @@ class System
     return nil
   end
 
+  # a unique id for the module added to satisfy a requirement. Its default generators write to
+  # this id; with an empty one, their output would also go to every other required module
+  def dependency_unique_id(required_by, index)
+    "#{required_by.unique_id}_req#{index}"
+  end
+
   # returns a list of modules that satisfies all dependencies for the given module
   # returns an empty list if there are no requirements
   def select_required_modules(required_by, available_modules, selected_modules)
@@ -536,12 +542,13 @@ class System
         next
       end
       # checking whether dependency is satisfied by previously selected modules
-      existing = resolve_dependency(required, selected_modules)
+      # (including one added a moment ago for another of this module's requirements)
+      existing = resolve_dependency(required, modules_to_add + selected_modules)
       if existing != nil
         Print.verbose "Dependency satisfied by previously selected module: #{existing.printable_name}"
       else
         Print.verbose 'Adding required modules...'
-        modules_to_add += select_modules('any', required, available_modules, modules_to_add + selected_modules, '', '', '', {}, {}, {}, {}, '')
+        modules_to_add += select_modules('any', required, available_modules, modules_to_add + selected_modules, dependency_unique_id(required_by, index), '', '', {}, {}, {}, {}, '')
       end
     end
     required_by.resolved_dependencies = resolved_dependencies
@@ -585,7 +592,7 @@ class System
       [existing, []]
     else
       Print.verbose "Adding required #{params['module_type']} (setting #{forwards.map { |f| f['into'] }.uniq.inspect})..."
-      added = select_modules(params['module_type'], required, available_modules, selected_modules, '', '', '', {}, {}, {}, {}, '',
+      added = select_modules(params['module_type'], required, available_modules, selected_modules, dependency_unique_id(required_by, entry), '', '', {}, {}, {}, {}, '',
                              forwards: forwards, forwarded_by: required_by, forward_entry: entry)
       [added.last, added]
     end

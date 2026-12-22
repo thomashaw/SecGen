@@ -220,4 +220,52 @@ class RequiresWithParamsTest < Minitest::Test
       assert_equal service_in(first).received_inputs[key], service_in(replay).received_inputs[key], "input #{key}"
     end
   end
+
+  # --- required modules in general (also plain <requires>) ---
+
+  # a service whose password defaults to its own generator
+  def svc_with_password_generator(name)
+    svc = mod('service', "modules/services/unix/test/#{name}", %w[password])
+    default_gen = Module.new('generator')
+    default_gen.unique_id = 'passworddefaultinput'
+    default_gen.write_output_variable = 'password'
+    default_gen.write_to_module_with_id = 'servicedefaultinput'
+    default_gen.attributes = { 'module_path' => [".*/gen_#{name}"] }
+    svc.default_inputs_selectors = { 'password' => [default_gen] }
+    gen = mod('generator', "modules/generators/test/gen_#{name}")
+    gen.output = ["#{name}-password"]
+    [gen, svc]
+  end
+
+  def requirer(name, *paths)
+    v = mod('vulnerability', "modules/vulnerabilities/unix/test/#{name}")
+    paths.each do |path|
+      v.requires.push('module_path' => [path])
+      v.requires_params.push(nil)
+    end
+    v
+  end
+
+  def test_each_required_service_keeps_its_own_generated_default
+    modules = svc_with_password_generator('one') + svc_with_password_generator('two')
+    modules << requirer('needs_both', '.*/test/one', '.*/test/two')
+    _, selected = resolve(modules, [selector('vulnerability', '.*/needs_both', 'scenariosystemvulnerability1')])
+    %w[one two].each do |name|
+      svc = selected.find { |m| m.module_path == "modules/services/unix/test/#{name}" }
+      assert_equal ["#{name}-password"], svc.received_inputs['password']
+      refute_includes svc.received_inputs.keys, ''
+    end
+  end
+
+  def test_a_service_required_twice_in_one_pass_is_added_once
+    base = mod('service', 'modules/services/unix/test/base')
+    addon = mod('utility', 'modules/utilities/unix/test/addon')
+    addon.requires.push('module_path' => ['.*/test/base'])
+    addon.requires_params.push(nil)
+    [%w[.*/test/addon .*/test/base], %w[.*/test/base .*/test/addon]].each do |order|
+      modules = [base, addon, requirer('needs_base_and_addon', *order)]
+      _, selected = resolve(modules, [selector('vulnerability', '.*/needs_base_and_addon', 'scenariosystemvulnerability1')])
+      assert_equal 1, selected.count { |m| m.module_path == base.module_path }, order.inspect
+    end
+  end
 end
