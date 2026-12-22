@@ -5,7 +5,9 @@
 #   e.g. scripts/guest-exec 6817491 'systemctl status apache2 --no-pager; ss -tlnp'
 #        scripts/guest-exec pmox01/6817491 "su - alice -c 'id'" 90
 # The VM id is in <project>/.vagrant/machines/<system>/proxmox/id (node/vmid; either form works).
-# Exits with the guest command's exit code; stderr ends with "[exit N]".
+# Exits with the guest command's exit code; stderr ends with "[exit N]". A command killed by
+# signal N exits 128+N. 124: no exit within the timeout. 125: Proxmox couldn't run the command
+# (no such VM, guest agent not running, login failed), with the reason on stderr.
 #
 # Same mechanism and credential handling as scripts/agent-check: the Proxmox creds come from the
 # SecGen options file (lib/common.sh) and are never printed. A command that keeps running (a
