@@ -11,19 +11,26 @@ class PostgresHashdumpTest < PostProvisionTest
   def test_module
     super
 
-    # Both inputs are observable on the box and are checked below.
+    # Every input is checked below.
     #   username / password — the remote superuser account and its weak password.
     # The listener and the network pg_hba rule come from the postgresql service,
     # to which this module appends listen_addresses '*' and its username in
-    # remote_users; its port is read from the service's own inputs.
+    # remote_users. The checks use the service's port; this module's must match it.
     pg_port  = (get_json_inputs('postgresql')['port']&.first || 5432).to_i
     username = self.json_inputs['username']&.first || 'dbadmin'
     password = self.json_inputs['password']&.first || 'password123'
     u = Shellwords.escape(username)
     p = Shellwords.escape(password)
-    psql_super = "runuser -u postgres -- psql -tAc"
+    psql_super = "runuser -u postgres -- psql -p #{pg_port} -tAc"
 
     tier(1) do
+      # port is a copy of the service's; they must agree or the setup ran elsewhere.
+      if self.json_inputs['port']&.first.to_i == pg_port
+        pass_check('module port matches the postgresql service port')
+      else
+        fail_check('module port matches the postgresql service port',
+                   "module #{self.json_inputs['port']&.first.inspect}, service #{pg_port}")
+      end
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
       # listen_addresses opened to every interface (the running server's value).
       test_local_command('listen_addresses opened to all interfaces',

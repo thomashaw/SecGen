@@ -12,6 +12,7 @@
 class postgres_readfile::config {
   $secgen_parameters = secgen_functions::get_parameters($::base64_inputs_file)
   $username          = $secgen_parameters['username'][0]
+  $port              = $secgen_parameters['port'][0]
   $storage_directory = $secgen_parameters['storage_directory'][0]
   $leaked_filenames  = $secgen_parameters['leaked_filenames']
   $strings_to_leak   = $secgen_parameters['strings_to_leak']
@@ -20,8 +21,12 @@ class postgres_readfile::config {
     fail("postgres_readfile: username '${username}' is not a plain role name")
   }
 
+  unless $port =~ /^[0-9]+$/ {
+    fail("postgres_readfile: port '${port}' is not a number")
+  }
+
   exec { 'secgen-readfile-wait':
-    command   => '/usr/bin/pg_isready -q -p 5432',
+    command   => "/usr/bin/pg_isready -q -p ${port}",
     tries     => 15,
     try_sleep => 2,
   }
@@ -29,8 +34,8 @@ class postgres_readfile::config {
   # Membership of pg_read_server_files lets COPY ... FROM read any file the
   # database process can reach.
   exec { 'secgen-readfile-grant':
-    command  => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p 5432 -v ON_ERROR_STOP=1 -q -c 'GRANT pg_read_server_files TO \"${username}\"'",
-    unless   => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p 5432 -tAc \"SELECT pg_has_role('${username}','pg_read_server_files','MEMBER')\" | grep -qx t",
+    command  => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p ${port} -v ON_ERROR_STOP=1 -q -c 'GRANT pg_read_server_files TO \"${username}\"'",
+    unless   => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p ${port} -tAc \"SELECT pg_has_role('${username}','pg_read_server_files','MEMBER')\" | grep -qx t",
     provider => shell,
     require  => Exec['secgen-readfile-wait'],
   }

@@ -29,6 +29,13 @@ class PostgresReadfileTest < PostProvisionTest
     pg_port   = (service['port']&.first || 5432).to_i
 
     tier(1) do
+      # port is a copy of the service's; they must agree or the setup ran elsewhere.
+      if self.json_inputs['port']&.first.to_i == pg_port
+        pass_check('module port matches the postgresql service port')
+      else
+        fail_check('module port matches the postgresql service port',
+                   "module #{self.json_inputs['port']&.first.inspect}, service #{pg_port}")
+      end
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
       test_local_command('psql client installed', 'which psql', 'psql')
       # The service binds every interface because this module appends '*' to its
@@ -51,7 +58,7 @@ class PostgresReadfileTest < PostProvisionTest
       if username
         # pg_read_server_files membership is what makes the file read possible.
         test_local_command("role #{username} has pg_read_server_files",
-                           "runuser -u postgres -- psql -tAc " \
+                           "runuser -u postgres -- psql -p #{pg_port} -tAc " \
                            "\"SELECT pg_has_role('#{username}','pg_read_server_files','USAGE')\"",
                            't')
       end

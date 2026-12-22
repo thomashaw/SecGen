@@ -24,6 +24,10 @@ class postgresql::config {
     unless $u =~ /^[A-Za-z0-9_.-]+$/ {
       fail("postgresql: remote_users entry '${u}' is not a plain role name")
     }
+    # pg_hba.conf reads a bare 'all' as every role
+    if $u == 'all' {
+      fail('postgresql: remote_users cannot contain all, which would let every role log in from any host')
+    }
   }
 
   # Store the role password in the format the pg_hba method expects. PostgreSQL 15
