@@ -59,7 +59,7 @@ class ModuleReader < XMLReader
       Print.err "Modules found with default_input declarations missing corresponding read_fact declarations:"
       violations.each { |v| Print.err v }
       Print.err "#{violations.size} violation(s) found. Please fix before continuing."
-      exit
+      exit 1
     end
 
     all_available_modules
@@ -120,7 +120,7 @@ class ModuleReader < XMLReader
         module_path, module_filename = match.captures
       else
         Print.err "Unexpected error extracting module path from #{file}"
-        exit
+        exit 1
       end
 
       Print.verbose "Reading #{module_type}: #{module_path}"
@@ -146,12 +146,12 @@ class ModuleReader < XMLReader
       if require_puppet
         unless File.file?("#{new_module.puppet_file}")
           Print.err "Module #{module_path} missing required puppet init file (#{new_module.puppet_file})"
-          exit
+          exit 1
         end
 
         unless File.exist?("#{new_module.puppet_other_path}")
           Print.err "Module #{module_path} missing required puppet module manifests folder (#{new_module.puppet_other_path})"
-          exit
+          exit 1
         end
       end
 
