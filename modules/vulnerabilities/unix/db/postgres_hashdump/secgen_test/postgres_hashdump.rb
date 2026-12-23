@@ -68,7 +68,8 @@ class PostgresHashdumpTest < PostProvisionTest
     # assert a crackable md5 hash came back.
     tier(3) do
       aux = run_msf_module('auxiliary/scanner/postgres/postgres_hashdump',
-                           options: { 'USERNAME' => username, 'PASSWORD' => password, 'DATABASE' => 'template1' },
+                           options: { 'USERNAME' => username, 'PASSWORD' => password,
+                                      'DATABASE' => 'template1', 'RPORT' => pg_port },
                            label: 'postgres hashdump')
       next unless aux
 
