@@ -20,6 +20,14 @@
 
   <read_fact>username</read_fact>
   <read_fact>password</read_fact>
+  <read_fact>port</read_fact>
+
+  <!-- Must equal the postgresql service's port. Not passed on to it: two modules
+       setting the same input on one service clash. A scenario that moves
+       PostgreSQL sets the port on the service and here. -->
+  <default_input into="port">
+    <value>5432</value>
+  </default_input>
 
   <!-- Weak remote superuser credentials, overridable from a datastore in a scenario. -->
   <default_input into="username">

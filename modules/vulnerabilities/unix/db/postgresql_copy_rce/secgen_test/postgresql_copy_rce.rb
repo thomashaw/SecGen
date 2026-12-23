@@ -8,9 +8,9 @@ class PostgresqlCopyRceTest < PostProvisionTest
     super
   end
 
-  # read_facts: username and password, both observable on the box and checked
-  # below. The listener, the network pg_hba rule (md5, from remote_users) and the
-  # port belong to the postgresql service, whose final inputs are read here.
+  # read_facts: username, password and port, all checked below. The listener, the
+  # network pg_hba rule (md5, from remote_users) and the port the checks use
+  # belong to the postgresql service, whose final inputs are read here.
   def test_module
     super
     user   = self.json_inputs['username']&.first    || 'postgres'
@@ -20,13 +20,20 @@ class PostgresqlCopyRceTest < PostProvisionTest
     hba    = '/etc/postgresql/15/main/pg_hba.conf'
 
     tier(1) do
+      # port is a copy of the service's; they must agree or the setup ran elsewhere.
+      if self.json_inputs['port']&.first.to_i == port
+        pass_check('module port matches the postgresql service port')
+      else
+        fail_check('module port matches the postgresql service port',
+                   "module #{self.json_inputs['port']&.first.inspect}, service #{port}")
+      end
       test_local_command('postgresql server installed', 'dpkg -l postgresql-15 | grep -E "^ii"', 'postgresql-15')
       test_local_command('cluster opened to the network', "runuser -u postgres -- psql -p #{port} -tAc 'SHOW listen_addresses'", '*')
       test_local_command('pg_hba allows the superuser from any host',
                          "grep -E '^host\\s+all\\s+#{Regexp.escape(user)}\\s+0\\.0\\.0\\.0/0\\s+#{Regexp.escape(method)}' #{hba}",
                          user)
       test_local_command('role exists and is a superuser',
-                         "runuser -u postgres -- psql -tAc \"select rolsuper from pg_roles where rolname = '#{user}'\"",
+                         "runuser -u postgres -- psql -p #{port} -tAc \"select rolsuper from pg_roles where rolname = '#{user}'\"",
                          't')
     end
 
@@ -48,10 +55,9 @@ class PostgresqlCopyRceTest < PostProvisionTest
       end
     end
 
-    # This module has no port input, so self.port is -1; the port is the
-    # postgresql service's (read above). The
-    # superuser credential is generated (weak), so it never matches the module's
-    # default postgres/postgres — pass USERNAME/PASSWORD so MSF can authenticate.
+    # The port is the postgresql service's (read above). The superuser credential
+    # is generated (weak), so it never matches the module's default
+    # postgres/postgres — pass USERNAME/PASSWORD so MSF can authenticate.
     test_msf_exploit('exploit/multi/postgres/postgres_copy_from_program_cmd_exec',
                      rport: port,
                      options: { 'USERNAME' => user, 'PASSWORD' => pass, 'DATABASE' => 'template1' },

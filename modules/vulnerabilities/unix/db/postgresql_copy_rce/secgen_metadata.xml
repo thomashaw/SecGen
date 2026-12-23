@@ -12,7 +12,7 @@
     account. An attacker who authenticates with the weak credential turns database access into a
     shell on the host. The teaching point is the danger of weak database credentials and the power
     of COPY FROM PROGRAM when a superuser account is exposed; the Metasploit module
-    exploit/linux/postgres/postgres_copy_from_program_cmd_exec automates it.</description>
+    exploit/multi/postgres/postgres_copy_from_program_cmd_exec automates it.</description>
 
   <type>database</type>
   <privilege>user_rwx</privilege>
@@ -22,6 +22,14 @@
 
   <read_fact>username</read_fact>
   <read_fact>password</read_fact>
+  <read_fact>port</read_fact>
+
+  <!-- Must equal the postgresql service's port. Not passed on to it: two modules
+       setting the same input on one service clash. A scenario that moves
+       PostgreSQL sets the port on the service and here. -->
+  <default_input into="port">
+    <value>5432</value>
+  </default_input>
 
   <!-- The superuser the exploit authenticates as; postgres matches the MSF default. -->
   <default_input into="username">
@@ -36,7 +44,7 @@
 
   <!--optional details-->
   <cve>CVE-2019-9193</cve>
-  <reference>https://www.rapid7.com/db/modules/exploit/linux/postgres/postgres_copy_from_program_cmd_exec</reference>
+  <reference>https://www.rapid7.com/db/modules/exploit/multi/postgres/postgres_copy_from_program_cmd_exec</reference>
   <reference>https://github.com/vulhub/vulhub/tree/master/postgres/CVE-2019-9193</reference>
   <reference>https://www.postgresql.org/docs/15/sql-copy.html</reference>
   <!-- No <software_name> here: this module installs no software of its own, it
@@ -44,7 +52,7 @@
   <software_license>PostgreSQL Licence</software_license>
 
   <!--optional hints-->
-  <msf_module>exploit/linux/postgres/postgres_copy_from_program_cmd_exec</msf_module>
+  <msf_module>exploit/multi/postgres/postgres_copy_from_program_cmd_exec</msf_module>
   <hint>A database superuser with a weak password, reachable over the network</hint>
   <solution>Use a strong superuser password, restrict pg_hba.conf to trusted hosts, and avoid
     granting superuser or pg_execute_server_program to application roles</solution>

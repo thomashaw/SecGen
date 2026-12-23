@@ -17,11 +17,16 @@ class postgres_hashdump::config {
   $secgen_parameters = secgen_functions::get_parameters($::base64_inputs_file)
 
   $username  = $secgen_parameters['username'][0]
+  $port      = $secgen_parameters['port'][0]
   $password  = $secgen_parameters['password'][0]
   $setup_sql = '/var/lib/postgresql/secgen_hashdump_setup.sql'
 
+  unless $port =~ /^[0-9]+$/ {
+    fail("postgres_hashdump: port '${port}' is not a number")
+  }
+
   exec { 'secgen_pg_hashdump_wait':
-    command   => '/usr/bin/pg_isready -q -p 5432',
+    command   => "/usr/bin/pg_isready -q -p ${port}",
     tries     => 15,
     try_sleep => 2,
   }
@@ -38,7 +43,7 @@ class postgres_hashdump::config {
   }
 
   exec { 'secgen_pg_create_superuser':
-    command  => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p 5432 -v ON_ERROR_STOP=1 -q -f ${setup_sql}; rc=\$?; rm -f ${setup_sql}; exit \$rc",
+    command  => "/usr/sbin/runuser -u postgres -- /usr/bin/psql -p ${port} -v ON_ERROR_STOP=1 -q -f ${setup_sql}; rc=\$?; rm -f ${setup_sql}; exit \$rc",
     provider => shell,
     require  => File[$setup_sql],
   }

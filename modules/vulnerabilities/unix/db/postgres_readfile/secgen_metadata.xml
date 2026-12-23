@@ -21,9 +21,17 @@
   <read_fact>password</read_fact>
   <read_fact>database_name</read_fact>
   <read_fact>auth_method</read_fact>
+  <read_fact>port</read_fact>
   <read_fact>storage_directory</read_fact>
   <read_fact>leaked_filenames</read_fact>
   <read_fact>strings_to_leak</read_fact>
+
+  <!-- Must equal the postgresql service's port. Not passed on to it: two modules
+       setting the same input on one service clash. A scenario that moves
+       PostgreSQL sets the port on the service and here. -->
+  <default_input into="port">
+    <value>5432</value>
+  </default_input>
 
   <default_input into="username">
     <generator type="username_generator"/>

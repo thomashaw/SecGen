@@ -9,8 +9,8 @@ class PostgresqlTest < PostProvisionTest
   end
 
   # Every read_fact is checked: port, database_name, username, password,
-  # listen_addresses and auth_method. The password is a throwaway generated one,
-  # passed to psql through PGPASSWORD (not argv) on the guest only.
+  # listen_addresses, auth_method and remote_users. The password is a throwaway
+  # generated one, passed to psql through PGPASSWORD (not argv) on the guest only.
   def test_module
     super
     port      = self.json_inputs['port']&.first
