@@ -44,7 +44,7 @@
       in as a list to match the hostnames list positionally.
     -->
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>server</value>
         <value>desktop</value>
       </input>
@@ -77,7 +77,7 @@
 
     <!-- Same hosts entries on the desktop, consuming the shared datastore -->
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>server</value>
         <value>desktop</value>
       </input>

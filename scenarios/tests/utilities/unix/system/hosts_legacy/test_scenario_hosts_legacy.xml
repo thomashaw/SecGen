@@ -12,9 +12,20 @@
 
   <system>
     <system_name>hosts_legacy_testing</system_name>
-    <base platform="linux" distro="Debian 12" type="desktop"/>
+    <base platform="linux" distro="Debian 10" type="desktop"/>
 
-    <utility module_path=".*/hosts_legacy"/>
+    <!-- hosts_legacy only runs on the older bases (Buster here). hostnames[i]
+         maps to IP_addresses[i]; without inputs the module does nothing. -->
+    <utility module_path=".*/hosts_legacy">
+      <input into="hostnames">
+        <value>web.hosts-test.lan</value>
+        <value>db.hosts-test.lan</value>
+      </input>
+      <input into="IP_addresses">
+        <value>10.20.30.41</value>
+        <value>10.20.30.42</value>
+      </input>
+    </utility>
 
     <network type="private_network"/>
 

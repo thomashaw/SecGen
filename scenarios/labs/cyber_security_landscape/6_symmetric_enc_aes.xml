@@ -93,7 +93,7 @@
     <utility module_path=".*/python_crypto_libs"/>
 
     <utility module_path=".*/hosts">
-      <input into="hosts">
+      <input into="hostnames">
         <value>hackerbot</value>
       </input>
       <input into="IP_addresses">

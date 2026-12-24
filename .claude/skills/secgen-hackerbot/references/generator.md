@@ -301,7 +301,7 @@ hackerbot-specific parts:
   <input into="ssh_key_pair"><datastore>hackerbot_key</datastore></input>
 </utility>
 <utility module_path=".*/hosts">
-  <input into="hosts"><value>hackerbot</value></input>
+  <input into="hostnames"><value>hackerbot</value></input>
   <input into="IP_addresses"><datastore access="1">IP_addresses</datastore></input>
 </utility>
 <utility module_path=".*/iceweasel">
